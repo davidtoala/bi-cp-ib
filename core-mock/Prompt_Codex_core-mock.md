@@ -325,7 +325,7 @@ Si falta un JAR o el arranque requiere generar archivos fuera de `core-mock/`, r
 
 ## 6. Verificación del arquetipo y reporte de cambios necesarios
 
-Una vez implementado `core-mock/`, contrasta los módulos existentes con `Caso_Practico_Arquitecto_Integracion_APIs_Aspirante.pdf`, sección 6, entregable 6, y sección 7, «Requisitos del arquetipo». Revisa la implementación, sus contratos y su configuración efectiva. El arquetipo debe permitir ejecutar la iniciación de un pago de punta a punta contra el simulador de `WS_Transferencia`, incluido el timeout ambiguo, y servir de plantilla para construir otra API.
+Una vez implementado `core-mock/`, revisa la implementación, sus contratos y su configuración efectiva. El arquetipo debe permitir ejecutar la iniciación de un pago de punta a punta contra el simulador de `WS_Transferencia`, incluido el timeout ambiguo, y servir de plantilla para construir otra API.
 
 - Identifica el punto de entrada real de iniciación y cómo consulta el aliado el estado del pago. Cuando estén disponibles los artefactos, comprueba el recorrido exitoso y el timeout. Verifica que el timeout se clasifique como incierto, que la consulta recupere la evidencia disponible y que se evite un débito duplicado. La comprobación del caso E03 usa el contador del mock y exige una sola invocación a `WS_Transferencia`.
 - Revisa la separación entre contrato, dominio y adaptación al SOAP legado. Verifica el modelo de errores, la distinción entre `NOT_SENT` y `UNKNOWN`, la propagación del mismo `X-Correlation-Id` en cada recorrido y la exclusión de datos sensibles de los logs.

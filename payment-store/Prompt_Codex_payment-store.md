@@ -2,7 +2,7 @@
 
 Implementa `payment-store/` como la API System que persiste las órdenes del arquetipo de pagos a proveedores de Banco Internacional. Trabaja desde la raíz del repositorio y limita las escrituras a `payment-store/`. `core-mock`, `core-connector` y `core-adapter` ya están construidos. `transfer-executor` consume esta API para reservar la orden, registrar la marca de posible envío y reportar el resultado que obtiene del adaptador. En la demo, `curl.exe` puede ejercer ese rol directamente.
 
-El alcance de este módulo es REST/JSON y persistencia local en H2. La conciliación y `consent-validator` quedan fuera del arquetipo implementado. `PENDING_RECONCILIATION` representa un resultado incierto disponible para consulta por `paymentId` y excluido de nuevas reservas. El alcance del Outbox termina en guardar el evento. Usa el entregable 6 y la sección 7 de `Caso_Practico_Arquitecto_Integracion_APIs_Aspirante.pdf` para alinear las comprobaciones con la prevención de doble débito, la trazabilidad y la reutilización del arquetipo.
+El alcance de este módulo es REST/JSON y persistencia local en H2. La conciliación y `consent-validator` quedan fuera del arquetipo implementado. `PENDING_RECONCILIATION` representa un resultado incierto disponible para consulta por `paymentId` y excluido de nuevas reservas. El alcance del Outbox termina en guardar el evento.
 
 ## 1. Arquitectura y proyecto
 
