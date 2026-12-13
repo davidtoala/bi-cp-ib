@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/">
+  <s:Body>
+    <s:Fault>
+      <faultcode>s:Client</faultcode>
+      <faultstring>La operación SOAP no coincide con la ruta o la acción.</faultstring>
+      <detail>
+        <connectorFault xmlns="urn:bancointernacional:arquetipo:core-connector:fault:v1">
+          <code>INVALID_SOAP_OPERATION</code>
+          <dispatchStatus>NOT_SENT</dispatchStatus>
+        </connectorFault>
+      </detail>
+    </s:Fault>
+  </s:Body>
+</s:Envelope>

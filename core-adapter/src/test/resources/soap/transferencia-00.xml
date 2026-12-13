@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"
+            xmlns:t="urn:bancointernacional:arquetipo:core:transferencia:v1">
+  <s:Body>
+    <t:WS_TransferenciaResponse>
+      <t:codigoRespuesta>00</t:codigoRespuesta>
+      <t:referenciaCore>CORE-000001</t:referenciaCore>
+    </t:WS_TransferenciaResponse>
+  </s:Body>
+</s:Envelope>

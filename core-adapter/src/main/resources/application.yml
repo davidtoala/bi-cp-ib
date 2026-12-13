@@ -1,0 +1,26 @@
+server:
+  address: 127.0.0.1
+  port: 8082
+  tomcat:
+    accesslog:
+      enabled: false
+
+adapter:
+  connector:
+    base-url: http://127.0.0.1:8081
+    connect-timeout: 1s
+    response-timeout: 12s
+
+spring:
+  application:
+    name: core-adapter
+  mvc:
+    log-request-details: false
+
+logging:
+  pattern:
+    level: "%5p [correlationId=%X{correlationId}]"
+  level:
+    org.apache.hc: "OFF"
+    org.apache.coyote.http11.Http11Processor: "OFF"
+    org.springframework.web: "WARN"

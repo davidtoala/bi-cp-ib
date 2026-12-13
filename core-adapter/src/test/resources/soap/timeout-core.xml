@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"
+            xmlns:cc="urn:bancointernacional:arquetipo:core-connector:fault:v1">
+  <s:Body>
+    <s:Fault>
+      <faultcode>s:Server</faultcode>
+      <faultstring>El core no respondió dentro del tiempo de espera.</faultstring>
+      <detail>
+        <cc:connectorFault>
+          <cc:code>CORE_RESPONSE_TIMEOUT</cc:code>
+          <cc:dispatchStatus>UNKNOWN</cc:dispatchStatus>
+        </cc:connectorFault>
+      </detail>
+    </s:Fault>
+  </s:Body>
+</s:Envelope>
