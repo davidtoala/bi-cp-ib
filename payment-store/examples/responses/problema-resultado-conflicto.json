@@ -1,0 +1,8 @@
+{
+  "type": "urn:bancointernacional:arquetipo:payment-store:problem:payment-attempt-result-conflict",
+  "title": "Resultado en conflicto",
+  "status": 409,
+  "detail": "El intento ya tiene un resultado diferente.",
+  "reasonCode": "PAYMENT_ATTEMPT_RESULT_CONFLICT",
+  "correlationId": "demo-e03-002"
+}

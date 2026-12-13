@@ -1,0 +1,4 @@
+{
+  "outcome": "NOT_SENT",
+  "reasonCode": "CORE_TPS_QUOTA_EXCEEDED"
+}

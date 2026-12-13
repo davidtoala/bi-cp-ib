@@ -1,0 +1,8 @@
+{
+  "type": "urn:bancointernacional:arquetipo:payment-store:problem:payment-not-found",
+  "title": "Orden inexistente",
+  "status": 404,
+  "detail": "No se encontró la orden solicitada.",
+  "reasonCode": "PAYMENT_NOT_FOUND",
+  "correlationId": "demo-e03-002"
+}

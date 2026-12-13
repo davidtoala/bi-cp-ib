@@ -1,0 +1,14 @@
+{
+  "paymentId": "9a682c35-52df-4ad5-93c8-54ce39230ec4",
+  "status": "APPROVED",
+  "version": 1,
+  "createdAt": "2026-12-13T10:14:50-05:00",
+  "updatedAt": "2026-12-13T10:14:50-05:00",
+  "transfer": {
+    "sourceAccount": "00001234",
+    "destinationAccount": "00102030",
+    "destinationBankCode": "002",
+    "amount": "125.50",
+    "currency": "USD"
+  }
+}

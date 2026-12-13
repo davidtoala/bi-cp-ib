@@ -1,0 +1,8 @@
+{
+  "type": "urn:bancointernacional:arquetipo:payment-store:problem:payment-attempt-not-found",
+  "title": "Intento inexistente",
+  "status": 404,
+  "detail": "No se encontró el intento para esa orden.",
+  "reasonCode": "PAYMENT_ATTEMPT_NOT_FOUND",
+  "correlationId": "demo-e03-002"
+}

@@ -1,0 +1,7 @@
+{
+  "sourceAccount": "00001234",
+  "destinationAccount": "00102030",
+  "destinationBankCode": "002",
+  "amount": "126.50",
+  "currency": "USD"
+}

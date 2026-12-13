@@ -1,0 +1,8 @@
+{
+  "type": "urn:bancointernacional:arquetipo:payment-store:problem:payment-dispatch-mark-required",
+  "title": "Marca de posible envío requerida",
+  "status": 409,
+  "detail": "Registra la marca antes de cerrar el intento.",
+  "reasonCode": "PAYMENT_DISPATCH_MARK_REQUIRED",
+  "correlationId": "demo-e03-002"
+}

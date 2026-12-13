@@ -1,0 +1,8 @@
+{
+  "type": "urn:bancointernacional:arquetipo:payment-store:problem:payment-not-reservable",
+  "title": "Orden no reservable",
+  "status": 409,
+  "detail": "El estado actual de la orden impide iniciar otro intento.",
+  "reasonCode": "PAYMENT_NOT_RESERVABLE",
+  "correlationId": "demo-e03-002"
+}

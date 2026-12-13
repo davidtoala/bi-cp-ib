@@ -1,0 +1,14 @@
+{
+  "attemptId": "27834d36-6e30-46c3-91a7-82b775a8a9b1",
+  "attemptNumber": 1,
+  "correlationId": "demo-e03-001",
+  "reservedAt": "2026-12-13T10:15:00-05:00",
+  "possibleSendAt": "2026-12-13T10:15:00-05:00",
+  "completedAt": "2026-12-13T10:15:08-05:00",
+  "resultingStatus": "EXECUTED",
+  "result": {
+    "outcome": "EXECUTION_CONFIRMED",
+    "coreCode": "00",
+    "coreReference": "CORE-000001"
+  }
+}

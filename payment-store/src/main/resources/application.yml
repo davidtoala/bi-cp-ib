@@ -1,0 +1,22 @@
+server:
+  address: 127.0.0.1
+  port: 8083
+
+spring:
+  application:
+    name: payment-store
+  datasource:
+    url: jdbc:h2:file:./data/payment-store
+    username: sa
+    password: ""
+  sql:
+    init:
+      mode: always
+  mvc:
+    log-request-details: false
+
+logging:
+  pattern:
+    level: "%5p [correlationId=%X{correlationId}]"
+  level:
+    org.apache.coyote.http11.Http11Processor: "OFF"

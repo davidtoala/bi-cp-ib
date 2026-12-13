@@ -1,0 +1,8 @@
+{
+  "type": "urn:bancointernacional:arquetipo:payment-store:problem:payment-data-conflict",
+  "title": "Datos de la orden en conflicto",
+  "status": 409,
+  "detail": "La orden ya tiene otros datos de transferencia.",
+  "reasonCode": "PAYMENT_DATA_CONFLICT",
+  "correlationId": "demo-e03-002"
+}

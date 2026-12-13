@@ -1,0 +1,20 @@
+{
+  "paymentId": "9a682c35-52df-4ad5-93c8-54ce39230ec4",
+  "status": "PROCESSING",
+  "version": 2,
+  "createdAt": "2026-12-13T10:14:50-05:00",
+  "updatedAt": "2026-12-13T10:15:00-05:00",
+  "transfer": {
+    "sourceAccount": "00001234",
+    "destinationAccount": "00102030",
+    "destinationBankCode": "002",
+    "amount": "125.50",
+    "currency": "USD"
+  },
+  "lastAttempt": {
+    "attemptId": "27834d36-6e30-46c3-91a7-82b775a8a9b1",
+    "attemptNumber": 1,
+    "correlationId": "demo-e03-001",
+    "reservedAt": "2026-12-13T10:15:00-05:00"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "type": "urn:bancointernacional:arquetipo:payment-store:problem:invalid-request",
+  "title": "Solicitud inválida",
+  "status": 400,
+  "detail": "Verifica los identificadores, las cabeceras y los campos de la solicitud.",
+  "reasonCode": "INVALID_REQUEST",
+  "correlationId": "demo-e03-002"
+}
