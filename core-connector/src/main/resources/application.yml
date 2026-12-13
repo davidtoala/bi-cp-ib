@@ -11,3 +11,4 @@ logging:
     level: "%5p [correlationId=%X{correlationId}]"
   level:
     org.apache.hc: "OFF"
+    org.apache.coyote.http11.Http11Processor: "OFF"

@@ -68,6 +68,14 @@ Los éxitos usan `application/json`. Los errores usan `application/problem+json`
 | Registros | La aplicación registra operación, duración, estado, resultado o motivo y correlación. Limpia el MDC al terminar. La configuración desactiva el registro HTTP de acceso y transporte y la salida detallada de peticiones. |
 | Operabilidad | Los procesos locales se ejecutan por HTTP en loopback. El JAR incluye el runtime de Spring y ambos WSDL. |
 
+## Usar el adaptador como plantilla
+
+1. Define primero el OpenAPI de la nueva API. Declara métodos, rutas, esquemas, `X-Correlation-Id` y estados HTTP con ejemplos sintéticos de éxito y error. [Contrato REST del adaptador](contracts/core-adapter.openapi.yaml)
+2. Implementa los tipos y las reglas de negocio en `domain/` y los casos de uso en `application/`. Declara allí un puerto con tipos del dominio. Implementa la entrada REST en `infrastructure/inbound/` y conecta el puerto a su implementación desde `configuration/`. [Puerto CoreConnector](src/main/java/ec/com/bancointernacional/coreadapter/application/CoreConnector.java)
+3. Implementa la adaptación al legado en `infrastructure/outbound/`. Para SOAP, toma la ruta y `SOAPAction` del WSDL canónico del proveedor. Contrasta los nombres calificados, el orden y los tipos de los elementos con el XSD. Incluye ejemplos de petición, respuesta y Fault. [Contratos SOAP del conector](../core-connector/contracts/)
+4. Traduce los errores a Problem Details con un `reasonCode` estable. En operaciones monetarias, devuelve `NOT_SENT` solo con evidencia de un rechazo previo al envío y `UNKNOWN` si pudo haber despacho y el resultado sigue incierto. Configura el cliente monetario con los reintentos automáticos desactivados y permite que el flujo de pagos consulte la evidencia tras un timeout. Propaga `X-Correlation-Id` y limita los registros a datos operativos como la duración, el resultado y la correlación.
+5. Escribe pruebas con Arrange, Act y Assert y dobles deterministas. Verifica los mapeos contra los contratos y cubre ejecución exitosa, entrada inválida con cero llamadas salientes y timeout monetario con `UNKNOWN` y un solo envío. Comprueba que la consulta recupere la evidencia del débito después del timeout y ejecuta las suites con Maven Wrapper. [Compilación y pruebas](#compilación-y-pruebas-en-windows-powershell)
+
 ## Configuración local
 
 Los valores predeterminados están en [application.yml](src/main/resources/application.yml). Los argumentos `--propiedad=valor` permiten ajustarlos al arrancar.
