@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<soapenv:Envelope
+    xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/"
+    xmlns:cc="urn:bancointernacional:arquetipo:core-connector:fault:v1">
+  <soapenv:Body>
+    <soapenv:Fault>
+      <faultcode>soapenv:Server</faultcode>
+      <faultstring>Operación monetaria suspendida durante la ventana nocturna del core.</faultstring>
+      <detail>
+        <cc:connectorFault>
+          <cc:code>CORE_NIGHT_WINDOW</cc:code>
+          <cc:dispatchStatus>NOT_SENT</cc:dispatchStatus>
+          <cc:retryAt>2026-12-13T01:30:00-05:00</cc:retryAt>
+        </cc:connectorFault>
+      </detail>
+    </soapenv:Fault>
+  </soapenv:Body>
+</soapenv:Envelope>

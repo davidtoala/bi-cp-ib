@@ -1,0 +1,13 @@
+server:
+  address: 127.0.0.1
+  port: 8081
+
+spring:
+  application:
+    name: core-connector
+
+logging:
+  pattern:
+    level: "%5p [correlationId=%X{correlationId}]"
+  level:
+    org.apache.hc: "OFF"

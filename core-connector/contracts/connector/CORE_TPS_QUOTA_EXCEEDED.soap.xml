@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<soapenv:Envelope
+    xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/"
+    xmlns:cc="urn:bancointernacional:arquetipo:core-connector:fault:v1">
+  <soapenv:Body>
+    <soapenv:Fault>
+      <faultcode>soapenv:Server</faultcode>
+      <faultstring>Cupo B2B de operaciones por segundo agotado.</faultstring>
+      <detail>
+        <cc:connectorFault>
+          <cc:code>CORE_TPS_QUOTA_EXCEEDED</cc:code>
+          <cc:dispatchStatus>NOT_SENT</cc:dispatchStatus>
+          <cc:retryAt>2026-12-13T10:15:01-05:00</cc:retryAt>
+        </cc:connectorFault>
+      </detail>
+    </soapenv:Fault>
+  </soapenv:Body>
+</soapenv:Envelope>

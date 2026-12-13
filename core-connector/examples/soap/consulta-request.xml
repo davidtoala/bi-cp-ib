@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"
+            xmlns:c="urn:bancointernacional:arquetipo:core:consulta-transferencia:v1">
+  <s:Body>
+    <c:WS_ConsultaTransferencia>
+      <c:cuentaOrigen>00001234</c:cuentaOrigen>
+      <c:fecha>2026-12-13</c:fecha>
+    </c:WS_ConsultaTransferencia>
+  </s:Body>
+</s:Envelope>

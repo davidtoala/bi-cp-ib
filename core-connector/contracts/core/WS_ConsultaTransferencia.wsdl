@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<wsdl:definitions
+    xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/"
+    xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/"
+    xmlns:xs="http://www.w3.org/2001/XMLSchema"
+    xmlns:tns="urn:bancointernacional:arquetipo:core:consulta-transferencia:v1"
+    name="ConsultaTransferenciaService"
+    targetNamespace="urn:bancointernacional:arquetipo:core:consulta-transferencia:v1">
+
+  <wsdl:documentation>
+    Contrato SOAP 1.1 del core simulado para la prueba del arquetipo.
+    Consulta débitos registrados por cuenta de origen y día de ejecución en la zona
+    America/Guayaquil. Una lista vacía no confirma que un débito no ocurrió.
+    Las rutas, los namespaces y los campos son convenciones de prueba.
+  </wsdl:documentation>
+
+  <wsdl:types>
+    <xs:schema xmlns:tns="urn:bancointernacional:arquetipo:core:consulta-transferencia:v1"
+               targetNamespace="urn:bancointernacional:arquetipo:core:consulta-transferencia:v1"
+               elementFormDefault="qualified">
+
+      <xs:simpleType name="CuentaType">
+        <xs:restriction base="xs:string">
+          <xs:pattern value="[0-9]+"/>
+        </xs:restriction>
+      </xs:simpleType>
+
+      <xs:simpleType name="ImporteType">
+        <xs:restriction base="xs:decimal">
+          <xs:minInclusive value="0.01"/>
+          <xs:fractionDigits value="2"/>
+        </xs:restriction>
+      </xs:simpleType>
+
+      <xs:simpleType name="TextoNoVacioType">
+        <xs:restriction base="xs:token">
+          <xs:minLength value="1"/>
+        </xs:restriction>
+      </xs:simpleType>
+
+      <xs:complexType name="TransferenciaRegistradaType">
+        <xs:sequence>
+          <xs:element name="referenciaCore" type="tns:TextoNoVacioType"/>
+          <xs:element name="cuentaOrigen" type="tns:CuentaType"/>
+          <xs:element name="cuentaDestino" type="tns:CuentaType"/>
+          <xs:element name="codigoBancoDestino" type="tns:TextoNoVacioType" minOccurs="0"/>
+          <xs:element name="importe" type="tns:ImporteType"/>
+          <xs:element name="moneda" type="xs:string" fixed="USD"/>
+          <xs:element name="fechaHoraEjecucion" type="xs:dateTime">
+            <xs:annotation>
+              <xs:documentation>El simulador informa la fecha y hora con desplazamiento UTC.</xs:documentation>
+            </xs:annotation>
+          </xs:element>
+        </xs:sequence>
+      </xs:complexType>
+
+      <xs:element name="WS_ConsultaTransferencia">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="cuentaOrigen" type="tns:CuentaType"/>
+            <xs:element name="fecha" type="xs:date">
+              <xs:annotation>
+                <xs:documentation>Día calendario de consulta en formato AAAA-MM-DD, en America/Guayaquil.</xs:documentation>
+              </xs:annotation>
+            </xs:element>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+
+      <xs:element name="WS_ConsultaTransferenciaResponse">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="transferencias">
+              <xs:complexType>
+                <xs:sequence>
+                  <xs:element name="transferencia" type="tns:TransferenciaRegistradaType"
+                              minOccurs="0" maxOccurs="unbounded"/>
+                </xs:sequence>
+              </xs:complexType>
+            </xs:element>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+    </xs:schema>
+  </wsdl:types>
+
+  <wsdl:message name="ConsultaTransferenciaRequestMessage">
+    <wsdl:part name="parameters" element="tns:WS_ConsultaTransferencia"/>
+  </wsdl:message>
+  <wsdl:message name="ConsultaTransferenciaResponseMessage">
+    <wsdl:part name="parameters" element="tns:WS_ConsultaTransferenciaResponse"/>
+  </wsdl:message>
+
+  <wsdl:portType name="ConsultaTransferenciaPortType">
+    <wsdl:operation name="WS_ConsultaTransferencia">
+      <wsdl:input message="tns:ConsultaTransferenciaRequestMessage"/>
+      <wsdl:output message="tns:ConsultaTransferenciaResponseMessage"/>
+    </wsdl:operation>
+  </wsdl:portType>
+
+  <wsdl:binding name="ConsultaTransferenciaSoapBinding" type="tns:ConsultaTransferenciaPortType">
+    <soap:binding style="document" transport="http://schemas.xmlsoap.org/soap/http"/>
+    <wsdl:operation name="WS_ConsultaTransferencia">
+      <soap:operation soapAction="urn:bancointernacional:arquetipo:core:consulta-transferencia:v1:WS_ConsultaTransferencia"/>
+      <wsdl:input><soap:body use="literal"/></wsdl:input>
+      <wsdl:output><soap:body use="literal"/></wsdl:output>
+    </wsdl:operation>
+  </wsdl:binding>
+
+  <wsdl:service name="ConsultaTransferenciaService">
+    <wsdl:port name="ConsultaTransferenciaSoapPort" binding="tns:ConsultaTransferenciaSoapBinding">
+      <soap:address location="http://127.0.0.1:1080/soap/WS_ConsultaTransferencia"/>
+    </wsdl:port>
+  </wsdl:service>
+</wsdl:definitions>

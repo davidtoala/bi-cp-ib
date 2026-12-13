@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<wsdl:definitions
+    xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/"
+    xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/"
+    xmlns:xs="http://www.w3.org/2001/XMLSchema"
+    xmlns:tns="urn:bancointernacional:arquetipo:core:transferencia:v1"
+    name="TransferenciaService"
+    targetNamespace="urn:bancointernacional:arquetipo:core:transferencia:v1">
+
+  <wsdl:documentation>
+    Contrato SOAP 1.1 del core simulado para la prueba del arquetipo.
+    Las rutas, los namespaces y los campos son convenciones de prueba.
+    La operación ejecuta un débito y no recibe referencias del canal ni claves de idempotencia.
+    El escenario de timeout se configura en el simulador, que registra el débito antes de
+    demorar la respuesta. El timeout no se representa mediante un código en el XML.
+  </wsdl:documentation>
+
+  <wsdl:types>
+    <xs:schema xmlns:tns="urn:bancointernacional:arquetipo:core:transferencia:v1"
+               targetNamespace="urn:bancointernacional:arquetipo:core:transferencia:v1"
+               elementFormDefault="qualified">
+
+      <xs:simpleType name="CuentaType">
+        <xs:restriction base="xs:string">
+          <xs:pattern value="[0-9]+"/>
+        </xs:restriction>
+      </xs:simpleType>
+
+      <xs:simpleType name="ImporteType">
+        <xs:restriction base="xs:decimal">
+          <xs:minInclusive value="0.01"/>
+          <xs:fractionDigits value="2"/>
+        </xs:restriction>
+      </xs:simpleType>
+
+      <xs:simpleType name="TextoNoVacioType">
+        <xs:restriction base="xs:token">
+          <xs:minLength value="1"/>
+        </xs:restriction>
+      </xs:simpleType>
+
+      <xs:simpleType name="CodigoRespuestaType">
+        <xs:restriction base="xs:string">
+          <xs:enumeration value="00">
+            <xs:annotation>
+              <xs:documentation>Ejecución confirmada en el simulador.</xs:documentation>
+            </xs:annotation>
+          </xs:enumeration>
+          <xs:enumeration value="99">
+            <xs:annotation>
+              <xs:documentation>Error general. Por sí solo no confirma la no ejecución.</xs:documentation>
+            </xs:annotation>
+          </xs:enumeration>
+        </xs:restriction>
+      </xs:simpleType>
+
+      <xs:element name="WS_Transferencia">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="cuentaOrigen" type="tns:CuentaType"/>
+            <xs:element name="cuentaDestino" type="tns:CuentaType"/>
+            <xs:element name="codigoBancoDestino" type="tns:TextoNoVacioType" minOccurs="0">
+              <xs:annotation>
+                <xs:documentation>Se informa para una transferencia interbancaria en el simulador.</xs:documentation>
+              </xs:annotation>
+            </xs:element>
+            <xs:element name="importe" type="tns:ImporteType"/>
+            <xs:element name="moneda" type="xs:string" fixed="USD"/>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+
+      <xs:element name="WS_TransferenciaResponse">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="codigoRespuesta" type="tns:CodigoRespuestaType"/>
+            <xs:element name="referenciaCore" type="tns:TextoNoVacioType" minOccurs="0">
+              <xs:annotation>
+                <xs:documentation>
+                  Referencia asignada por el core simulado. El escenario con código 00 la informa
+                  y el escenario con código 99 la omite.
+                </xs:documentation>
+              </xs:annotation>
+            </xs:element>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+    </xs:schema>
+  </wsdl:types>
+
+  <wsdl:message name="TransferenciaRequestMessage">
+    <wsdl:part name="parameters" element="tns:WS_Transferencia"/>
+  </wsdl:message>
+  <wsdl:message name="TransferenciaResponseMessage">
+    <wsdl:part name="parameters" element="tns:WS_TransferenciaResponse"/>
+  </wsdl:message>
+
+  <wsdl:portType name="TransferenciaPortType">
+    <wsdl:operation name="WS_Transferencia">
+      <wsdl:input message="tns:TransferenciaRequestMessage"/>
+      <wsdl:output message="tns:TransferenciaResponseMessage"/>
+    </wsdl:operation>
+  </wsdl:portType>
+
+  <wsdl:binding name="TransferenciaSoapBinding" type="tns:TransferenciaPortType">
+    <soap:binding style="document" transport="http://schemas.xmlsoap.org/soap/http"/>
+    <wsdl:operation name="WS_Transferencia">
+      <soap:operation soapAction="urn:bancointernacional:arquetipo:core:transferencia:v1:WS_Transferencia"/>
+      <wsdl:input><soap:body use="literal"/></wsdl:input>
+      <wsdl:output><soap:body use="literal"/></wsdl:output>
+    </wsdl:operation>
+  </wsdl:binding>
+
+  <wsdl:service name="TransferenciaService">
+    <wsdl:port name="TransferenciaSoapPort" binding="tns:TransferenciaSoapBinding">
+      <soap:address location="http://127.0.0.1:1080/soap/WS_Transferencia"/>
+    </wsdl:port>
+  </wsdl:service>
+</wsdl:definitions>

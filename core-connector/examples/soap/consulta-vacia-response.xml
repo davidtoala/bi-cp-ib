@@ -1,0 +1,8 @@
+<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"
+            xmlns:c="urn:bancointernacional:arquetipo:core:consulta-transferencia:v1">
+  <s:Body>
+    <c:WS_ConsultaTransferenciaResponse>
+      <c:transferencias/>
+    </c:WS_ConsultaTransferenciaResponse>
+  </s:Body>
+</s:Envelope>
