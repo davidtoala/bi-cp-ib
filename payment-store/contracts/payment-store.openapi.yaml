@@ -1,0 +1,678 @@
+openapi: 3.1.0
+info:
+  title: Payment Store API
+  version: 1.0.0
+  description: |
+    API System que persiste órdenes aprobadas e intentos de ejecución.
+    El llamador asigna paymentId y transfer-executor reserva la orden,
+    registra el posible envío y reporta el resultado de core-adapter.
+    El estado HTTP describe la operación de persistencia. Un resultado de
+    transferencia UNKNOWN se guarda como PENDING_RECONCILIATION y la orden
+    queda consultable por paymentId, fuera de nuevas reservas.
+servers:
+  - url: /
+    description: URL base del despliegue de payment-store.
+tags:
+  - name: Pagos
+  - name: Intentos
+
+paths:
+  /internal/v1/payments/{paymentId}:
+    parameters:
+      - $ref: '#/components/parameters/PaymentId'
+      - $ref: '#/components/parameters/CorrelationId'
+    put:
+      tags: [Pagos]
+      operationId: registerPayment
+      summary: Registrar una orden ya aprobada
+      description: |
+        Crea la orden en APPROVED con versión de estado 1. Con el mismo
+        paymentId y los mismos datos de transferencia devuelve la orden
+        vigente. El importe se compara por valor decimal y las cuentas y
+        el código de banco se comparan como texto. Si los datos difieren,
+        responde 409 PAYMENT_DATA_CONFLICT.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransferData'
+            example:
+              sourceAccount: '00001234'
+              destinationAccount: '00102030'
+              destinationBankCode: '002'
+              amount: '125.50'
+              currency: USD
+      responses:
+        '201':
+          description: Orden registrada en APPROVED.
+          headers:
+            Location:
+              $ref: '#/components/headers/Location'
+            X-Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payment'
+              examples:
+                approved:
+                  $ref: '#/components/examples/ApprovedPayment'
+        '200':
+          $ref: '#/components/responses/PaymentAvailable'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    get:
+      tags: [Pagos]
+      operationId: getPayment
+      summary: Consultar una orden por paymentId
+      description: Devuelve el estado vigente y el último intento, con su resultado si está registrado.
+      responses:
+        '200':
+          $ref: '#/components/responses/PaymentAvailable'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /internal/v1/payments/{paymentId}/attempts:
+    parameters:
+      - $ref: '#/components/parameters/PaymentId'
+      - $ref: '#/components/parameters/CorrelationId'
+    post:
+      tags: [Intentos]
+      operationId: reservePayment
+      summary: Reservar la orden y crear un intento
+      description: |
+        Admite una orden APPROVED o una DEFERRED cuyo retryAt ya se cumplió.
+        En una sola transacción cambia a PROCESSING, limpia retryAt de la orden,
+        incrementa la versión de estado y registra un intento con attemptId
+        generado por payment-store. Solo una solicitud concurrente obtiene la reserva.
+        La respuesta incluye los datos de transferencia y el nuevo lastAttempt.
+        Si la orden no es elegible, devuelve 409 y no crea un intento.
+      responses:
+        '201':
+          description: Reserva confirmada e intento creado.
+          headers:
+            Location:
+              $ref: '#/components/headers/Location'
+            X-Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Payment'
+                  - type: object
+                    properties:
+                      status:
+                        const: PROCESSING
+              example:
+                paymentId: 9a682c35-52df-4ad5-93c8-54ce39230ec4
+                status: PROCESSING
+                version: 2
+                createdAt: '2026-12-13T10:14:50-05:00'
+                updatedAt: '2026-12-13T10:15:00-05:00'
+                transfer:
+                  sourceAccount: '00001234'
+                  destinationAccount: '00102030'
+                  destinationBankCode: '002'
+                  amount: '125.50'
+                  currency: USD
+                lastAttempt:
+                  attemptId: 27834d36-6e30-46c3-91a7-82b775a8a9b1
+                  attemptNumber: 1
+                  correlationId: demo-e03-001
+                  reservedAt: '2026-12-13T10:15:00-05:00'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /internal/v1/payments/{paymentId}/attempts/{attemptId}/dispatch-marker:
+    parameters:
+      - $ref: '#/components/parameters/PaymentId'
+      - $ref: '#/components/parameters/AttemptId'
+      - $ref: '#/components/parameters/CorrelationId'
+    put:
+      tags: [Intentos]
+      operationId: markPossibleDispatch
+      summary: Registrar la marca de posible envío
+      description: |
+        Registra possibleSendAt en el intento activo mientras la orden está
+        PROCESSING. transfer-executor invoca esta operación antes de llamar a
+        core-adapter y realiza como máximo una llamada por intento reservado.
+        Solo la creación de la marca permite continuar con el envío previsto.
+        Una repetición devuelve 200 y conserva el instante original.
+      responses:
+        '201':
+          $ref: '#/components/responses/DispatchMarkerRecorded'
+        '200':
+          $ref: '#/components/responses/DispatchMarkerExists'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /internal/v1/payments/{paymentId}/attempts/{attemptId}/result:
+    parameters:
+      - $ref: '#/components/parameters/PaymentId'
+      - $ref: '#/components/parameters/AttemptId'
+      - $ref: '#/components/parameters/CorrelationId'
+    put:
+      tags: [Intentos]
+      operationId: recordAttemptResult
+      summary: Registrar el resultado y cerrar el intento
+      description: |
+        Acepta el resultado del intento activo de una orden PROCESSING que ya
+        tiene marca de posible envío. Deriva el nuevo estado de la orden a
+        partir del resultado. Cierra el intento, actualiza la orden e inserta
+        PAYMENT_STATUS_CHANGED en Outbox en la misma transacción.
+        Una repetición del mismo resultado devuelve el intento cerrado sin una
+        nueva transición ni evento, incluso si la orden tiene un intento posterior.
+        Compara retryAt por instante. Un resultado distinto para un intento
+        cerrado devuelve 409 PAYMENT_ATTEMPT_RESULT_CONFLICT.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReportedResult'
+            examples:
+              executed:
+                value:
+                  outcome: EXECUTION_CONFIRMED
+                  coreCode: '00'
+                  coreReference: CORE-000001
+              deferred:
+                value:
+                  outcome: NOT_SENT
+                  reasonCode: CORE_NIGHT_WINDOW
+                  retryAt: '2026-12-14T01:30:00-05:00'
+              failed:
+                value:
+                  outcome: NOT_SENT
+                  reasonCode: INVALID_SOAP_OPERATION
+              timeout:
+                value:
+                  outcome: UNKNOWN
+                  reasonCode: CORE_RESPONSE_TIMEOUT
+              generalError:
+                value:
+                  outcome: UNKNOWN
+                  reasonCode: CORE_GENERAL_ERROR
+                  coreCode: '99'
+      responses:
+        '201':
+          $ref: '#/components/responses/AttemptResultRecorded'
+        '200':
+          $ref: '#/components/responses/AttemptResultExists'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+components:
+  parameters:
+    PaymentId:
+      name: paymentId
+      in: path
+      required: true
+      description: UUID estable de la orden, asignado por el llamador en el alta.
+      schema:
+        $ref: '#/components/schemas/Identifier'
+    AttemptId:
+      name: attemptId
+      in: path
+      required: true
+      description: UUID que payment-store devuelve al confirmar la reserva.
+      schema:
+        $ref: '#/components/schemas/Identifier'
+    CorrelationId:
+      name: X-Correlation-Id
+      in: header
+      required: false
+      description: |
+        Identificador opaco de trazabilidad. Si falta, payment-store genera uno.
+        El ejecutor usa el mismo valor en la reserva, la marca, la llamada
+        a core-adapter y el registro del resultado de esa secuencia.
+      schema:
+        $ref: '#/components/schemas/CorrelationId'
+      example: demo-e03-001
+  headers:
+    CorrelationId:
+      required: true
+      description: Identificador de correlación utilizado en la solicitud.
+      schema:
+        $ref: '#/components/schemas/CorrelationId'
+    Location:
+      required: true
+      description: URI de la orden o del intento creado.
+      schema:
+        type: string
+        format: uri-reference
+  responses:
+    PaymentAvailable:
+      description: Orden vigente con el último intento cuando existe.
+      headers:
+        X-Correlation-Id:
+          $ref: '#/components/headers/CorrelationId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Payment'
+          examples:
+            approved:
+              $ref: '#/components/examples/ApprovedPayment'
+            ambiguousTimeout:
+              $ref: '#/components/examples/PendingPayment'
+    DispatchMarkerRecorded:
+      description: Marca de posible envío registrada por primera vez.
+      headers:
+        X-Correlation-Id:
+          $ref: '#/components/headers/CorrelationId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/MarkedAttempt'
+    DispatchMarkerExists:
+      description: Repetición con el instante original de la marca.
+      headers:
+        X-Correlation-Id:
+          $ref: '#/components/headers/CorrelationId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/MarkedAttempt'
+    AttemptResultRecorded:
+      description: Resultado, cambio de estado y evento Outbox confirmados.
+      headers:
+        X-Correlation-Id:
+          $ref: '#/components/headers/CorrelationId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/CompletedAttempt'
+    AttemptResultExists:
+      description: Repetición idempotente que devuelve el resultado ya registrado.
+      headers:
+        X-Correlation-Id:
+          $ref: '#/components/headers/CorrelationId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/CompletedAttempt'
+    InvalidRequest:
+      description: Identificador o datos de la solicitud inválidos.
+      headers:
+        X-Correlation-Id:
+          $ref: '#/components/headers/CorrelationId'
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/ProblemDetails'
+              - properties:
+                  status:
+                    const: 400
+                  reasonCode:
+                    const: INVALID_REQUEST
+                  retryAt: false
+    NotFound:
+      description: La orden no existe o el intento no pertenece a la orden indicada.
+      headers:
+        X-Correlation-Id:
+          $ref: '#/components/headers/CorrelationId'
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/ProblemDetails'
+              - properties:
+                  status:
+                    const: 404
+                  reasonCode:
+                    enum: [PAYMENT_NOT_FOUND, PAYMENT_ATTEMPT_NOT_FOUND]
+                  retryAt: false
+    Conflict:
+      description: |
+        PAYMENT_DATA_CONFLICT identifica un alta con datos distintos.
+        PAYMENT_NOT_RESERVABLE indica que el estado impide una reserva.
+        PAYMENT_RETRY_NOT_DUE indica que aún no se cumplió retryAt.
+        PAYMENT_ATTEMPT_NOT_ACTIVE identifica un intento que no admite escrituras nuevas.
+        PAYMENT_DISPATCH_MARK_REQUIRED indica que falta la marca de posible envío.
+        PAYMENT_ATTEMPT_RESULT_CONFLICT indica un resultado distinto al ya registrado.
+      headers:
+        X-Correlation-Id:
+          $ref: '#/components/headers/CorrelationId'
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/ProblemDetails'
+              - properties:
+                  status:
+                    const: 409
+                  reasonCode:
+                    enum:
+                      - PAYMENT_DATA_CONFLICT
+                      - PAYMENT_NOT_RESERVABLE
+                      - PAYMENT_RETRY_NOT_DUE
+                      - PAYMENT_ATTEMPT_NOT_ACTIVE
+                      - PAYMENT_DISPATCH_MARK_REQUIRED
+                      - PAYMENT_ATTEMPT_RESULT_CONFLICT
+                if:
+                  properties:
+                    reasonCode:
+                      const: PAYMENT_RETRY_NOT_DUE
+                then:
+                  required: [retryAt]
+                else:
+                  properties:
+                    retryAt: false
+          example:
+            type: 'urn:bancointernacional:arquetipo:payment-store:problem:payment-not-reservable'
+            title: Orden no reservable
+            status: 409
+            detail: El estado actual de la orden impide iniciar otro intento.
+            reasonCode: PAYMENT_NOT_RESERVABLE
+            correlationId: demo-e03-002
+    InternalError:
+      description: Fallo interno al consultar o persistir la información.
+      headers:
+        X-Correlation-Id:
+          $ref: '#/components/headers/CorrelationId'
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/ProblemDetails'
+              - properties:
+                  status:
+                    const: 500
+                  reasonCode:
+                    const: PAYMENT_STORE_ERROR
+                  retryAt: false
+
+  schemas:
+    Identifier:
+      type: string
+      format: uuid
+    CorrelationId:
+      type: string
+      minLength: 1
+      pattern: '\S'
+    DateTime:
+      type: string
+      format: date-time
+    AccountNumber:
+      type: string
+      pattern: '^[0-9]+$'
+      description: Número de cuenta como texto, con sus ceros a la izquierda.
+    TransferData:
+      type: object
+      additionalProperties: false
+      required: [sourceAccount, destinationAccount, amount, currency]
+      properties:
+        sourceAccount:
+          $ref: '#/components/schemas/AccountNumber'
+        destinationAccount:
+          $ref: '#/components/schemas/AccountNumber'
+        destinationBankCode:
+          type: string
+          minLength: 1
+          pattern: '\S'
+          description: Código de banco destino como texto cuando aplica.
+        amount:
+          type: string
+          pattern: '^0*[0-9]{1,17}([.][0-9]{1,2})?$'
+          not:
+            pattern: '^0+([.]0{1,2})?$'
+          description: Importe decimal positivo como texto. Admite hasta 17 dígitos enteros significativos y 2 decimales, conforme a DECIMAL(19,2).
+        currency:
+          type: string
+          const: USD
+    PaymentStatus:
+      type: string
+      enum: [APPROVED, PROCESSING, DEFERRED, EXECUTED, FAILED, PENDING_RECONCILIATION]
+    AttemptResultStatus:
+      type: string
+      enum: [DEFERRED, EXECUTED, FAILED, PENDING_RECONCILIATION]
+    Payment:
+      type: object
+      additionalProperties: false
+      required: [paymentId, status, version, createdAt, updatedAt, transfer]
+      properties:
+        paymentId:
+          $ref: '#/components/schemas/Identifier'
+        status:
+          $ref: '#/components/schemas/PaymentStatus'
+        version:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Versión que aumenta con cada cambio de estado de la orden.
+        createdAt:
+          $ref: '#/components/schemas/DateTime'
+        updatedAt:
+          $ref: '#/components/schemas/DateTime'
+          description: Instante del último cambio de estado de la orden.
+        retryAt:
+          $ref: '#/components/schemas/DateTime'
+          description: Instante mínimo para volver a reservar una orden DEFERRED.
+        transfer:
+          $ref: '#/components/schemas/TransferData'
+        lastAttempt:
+          $ref: '#/components/schemas/PaymentAttempt'
+      allOf:
+        - if:
+            properties:
+              status:
+                const: DEFERRED
+          then:
+            required: [retryAt]
+          else:
+            properties:
+              retryAt: false
+        - if:
+            properties:
+              status:
+                const: APPROVED
+          then:
+            properties:
+              lastAttempt: false
+          else:
+            required: [lastAttempt]
+    PaymentAttempt:
+      type: object
+      additionalProperties: false
+      required: [attemptId, attemptNumber, correlationId, reservedAt]
+      properties:
+        attemptId:
+          $ref: '#/components/schemas/Identifier'
+        attemptNumber:
+          type: integer
+          format: int32
+          minimum: 1
+          description: Secuencia de intentos de la orden, a partir de 1.
+        correlationId:
+          $ref: '#/components/schemas/CorrelationId'
+          description: Identificador utilizado al reservar el intento.
+        reservedAt:
+          $ref: '#/components/schemas/DateTime'
+        possibleSendAt:
+          $ref: '#/components/schemas/DateTime'
+        completedAt:
+          $ref: '#/components/schemas/DateTime'
+        resultingStatus:
+          $ref: '#/components/schemas/AttemptResultStatus'
+          description: Estado que obtuvo la orden al cerrar este intento.
+        result:
+          $ref: '#/components/schemas/ReportedResult'
+      dependentRequired:
+        completedAt: [possibleSendAt, resultingStatus, result]
+        resultingStatus: [completedAt]
+        result: [completedAt]
+    MarkedAttempt:
+      allOf:
+        - $ref: '#/components/schemas/PaymentAttempt'
+        - required: [possibleSendAt]
+    CompletedAttempt:
+      allOf:
+        - $ref: '#/components/schemas/PaymentAttempt'
+        - required: [completedAt]
+    ReportedResult:
+      description: Resultado que transfer-executor reporta para el intento. payment-store deriva el nuevo estado.
+      oneOf:
+        - $ref: '#/components/schemas/ExecutionConfirmed'
+        - $ref: '#/components/schemas/DeferredBeforeSend'
+        - $ref: '#/components/schemas/FinalRejectionBeforeSend'
+        - $ref: '#/components/schemas/UncertainExecution'
+    ExecutionConfirmed:
+      type: object
+      description: Una confirmación del core deja la orden EXECUTED.
+      additionalProperties: false
+      required: [outcome, coreCode]
+      properties:
+        outcome:
+          const: EXECUTION_CONFIRMED
+        coreCode:
+          const: '00'
+        coreReference:
+          type: string
+          minLength: 1
+    DeferredBeforeSend:
+      type: object
+      description: Ventana nocturna o cuota agotada antes del envío. La orden queda DEFERRED hasta retryAt.
+      additionalProperties: false
+      required: [outcome, reasonCode, retryAt]
+      properties:
+        outcome:
+          const: NOT_SENT
+        reasonCode:
+          enum: [CORE_NIGHT_WINDOW, CORE_TPS_QUOTA_EXCEEDED]
+        retryAt:
+          $ref: '#/components/schemas/DateTime'
+    FinalRejectionBeforeSend:
+      type: object
+      description: El rechazo previo por operación SOAP incompatible deja la orden FAILED.
+      additionalProperties: false
+      required: [outcome, reasonCode]
+      properties:
+        outcome:
+          const: NOT_SENT
+        reasonCode:
+          const: INVALID_SOAP_OPERATION
+    UncertainExecution:
+      type: object
+      description: Resultado incierto que deja la orden PENDING_RECONCILIATION.
+      additionalProperties: false
+      required: [outcome, reasonCode]
+      properties:
+        outcome:
+          const: UNKNOWN
+        reasonCode:
+          type: string
+          maxLength: 64
+          pattern: '^[A-Z][A-Z0-9_]*$'
+          not:
+            enum: [CORE_NIGHT_WINDOW, CORE_TPS_QUOTA_EXCEEDED, INVALID_SOAP_OPERATION]
+          examples: [CORE_RESPONSE_TIMEOUT, CONNECTOR_RESPONSE_TIMEOUT, CORE_GENERAL_ERROR]
+        coreCode:
+          const: '99'
+      if:
+        properties:
+          reasonCode:
+            const: CORE_GENERAL_ERROR
+      then:
+        required: [coreCode]
+      else:
+        properties:
+          coreCode: false
+    ProblemDetails:
+      type: object
+      required: [type, title, status, detail, reasonCode, correlationId]
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+          minLength: 1
+        status:
+          type: integer
+          minimum: 400
+          maximum: 599
+        detail:
+          type: string
+          minLength: 1
+          description: Mensaje sin números de cuenta, cuerpos SOAP ni datos sensibles.
+        instance:
+          type: string
+          format: uri-reference
+        reasonCode:
+          type: string
+          minLength: 1
+        correlationId:
+          $ref: '#/components/schemas/CorrelationId'
+        retryAt:
+          $ref: '#/components/schemas/DateTime'
+
+  examples:
+    ApprovedPayment:
+      summary: Orden aprobada pendiente de reserva
+      value:
+        paymentId: 9a682c35-52df-4ad5-93c8-54ce39230ec4
+        status: APPROVED
+        version: 1
+        createdAt: '2026-12-13T10:14:50-05:00'
+        updatedAt: '2026-12-13T10:14:50-05:00'
+        transfer:
+          sourceAccount: '00001234'
+          destinationAccount: '00102030'
+          destinationBankCode: '002'
+          amount: '125.50'
+          currency: USD
+    PendingPayment:
+      summary: Orden consultada después del timeout ambiguo
+      value:
+        paymentId: 9a682c35-52df-4ad5-93c8-54ce39230ec4
+        status: PENDING_RECONCILIATION
+        version: 3
+        createdAt: '2026-12-13T10:14:50-05:00'
+        updatedAt: '2026-12-13T10:15:08-05:00'
+        transfer:
+          sourceAccount: '00001234'
+          destinationAccount: '00102030'
+          destinationBankCode: '002'
+          amount: '125.50'
+          currency: USD
+        lastAttempt:
+          attemptId: 27834d36-6e30-46c3-91a7-82b775a8a9b1
+          attemptNumber: 1
+          correlationId: demo-e03-001
+          reservedAt: '2026-12-13T10:15:00-05:00'
+          possibleSendAt: '2026-12-13T10:15:00-05:00'
+          completedAt: '2026-12-13T10:15:08-05:00'
+          resultingStatus: PENDING_RECONCILIATION
+          result:
+            outcome: UNKNOWN
+            reasonCode: CORE_RESPONSE_TIMEOUT
