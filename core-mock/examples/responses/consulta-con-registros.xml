@@ -1,0 +1,18 @@
+<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"
+            xmlns:c="urn:bancointernacional:arquetipo:core:consulta-transferencia:v1">
+  <s:Body>
+    <c:WS_ConsultaTransferenciaResponse>
+      <c:transferencias>
+        <c:transferencia>
+          <c:referenciaCore>CORE-000001</c:referenciaCore>
+          <c:cuentaOrigen>00001234</c:cuentaOrigen>
+          <c:cuentaDestino>00102030</c:cuentaDestino>
+          <c:codigoBancoDestino>002</c:codigoBancoDestino>
+          <c:importe>125.50</c:importe>
+          <c:moneda>USD</c:moneda>
+          <c:fechaHoraEjecucion>2026-12-13T10:15:00-05:00</c:fechaHoraEjecucion>
+        </c:transferencia>
+      </c:transferencias>
+    </c:WS_ConsultaTransferenciaResponse>
+  </s:Body>
+</s:Envelope>

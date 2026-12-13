@@ -1,0 +1,12 @@
+<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"
+            xmlns:t="urn:bancointernacional:arquetipo:core:transferencia:v1">
+  <s:Body>
+    <t:WS_Transferencia>
+      <t:cuentaOrigen>00001234</t:cuentaOrigen>
+      <t:cuentaDestino>00102030</t:cuentaDestino>
+      <t:codigoBancoDestino>002</t:codigoBancoDestino>
+      <t:importe>125.50</t:importe>
+      <t:moneda>USD</t:moneda>
+    </t:WS_Transferencia>
+  </s:Body>
+</s:Envelope>
