@@ -1,0 +1,613 @@
+openapi: 3.1.0
+info:
+  title: Core Adapter API
+  version: 1.0.0
+  description: |
+    API interna del arquetipo de pagos de Banco Internacional. Expone REST/JSON
+    y adapta las solicitudes a SOAP 1.1 a través de core-connector. La ejecución
+    usa WS_Transferencia y la consulta usa WS_ConsultaTransferencia. Las fechas
+    de consulta corresponden al calendario de America/Guayaquil.
+servers:
+  - url: /
+    description: Ruta base relativa al despliegue de core-adapter.
+security: []
+tags:
+  - name: Transferencias
+
+paths:
+  /internal/v1/transfers:
+    parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+    post:
+      tags: [Transferencias]
+      operationId: executeTransfer
+      summary: Ejecutar una transferencia
+      description: |
+        Solicita la ejecución de una transferencia y devuelve su resultado
+        inmediato. Cada solicitud válida genera como máximo una invocación
+        monetaria a core-connector, con reintentos automáticos deshabilitados.
+
+        El HTTP 200 corresponde a EXECUTION_CONFIRMED. En errores de ejecución,
+        NOT_SENT indica evidencia de un rechazo previo al envío y UNKNOWN indica
+        que el débito sigue incierto. Ante UNKNOWN, el flujo de pagos registra
+        PENDING_RECONCILIATION y continúa por consulta de evidencia. retryAt es
+        la fecha mínima que informa el conector para ventana nocturna o cupo.
+        El adaptador exige un Fault propio del conector con dispatchStatus
+        NOT_SENT y una fecha válida para devolver un rechazo diferible.
+
+        NON_EXECUTION_CONFIRMED se reserva para evidencia contractual explícita
+        de no ejecución y queda fuera de las respuestas activas de esta versión.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransferRequest'
+            examples:
+              transferenciaInterbancaria:
+                value:
+                  sourceAccount: '00001234'
+                  destinationAccount: '00102030'
+                  destinationBankCode: '002'
+                  amount: '125.50'
+                  currency: USD
+              transferenciaInterna:
+                value:
+                  sourceAccount: '00001234'
+                  destinationAccount: '00102030'
+                  amount: '125.50'
+                  currency: USD
+      responses:
+        '200':
+          description: El core confirmó la ejecución mediante el código SOAP 00.
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExecutionConfirmed'
+              example:
+                outcome: EXECUTION_CONFIRMED
+                coreCode: '00'
+                coreReference: CORE-000001
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '429':
+          description: El conector rechazó el envío por agotamiento del cupo B2B.
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/QuotaProblem'
+                  - $ref: '#/components/schemas/NotSentOutcome'
+              example:
+                type: 'urn:bancointernacional:arquetipo:core-adapter:problem:core-tps-quota-exceeded'
+                title: Cupo B2B agotado
+                status: 429
+                detail: El conector rechazó el envío. La admisión se evaluará nuevamente desde la fecha indicada.
+                reasonCode: CORE_TPS_QUOTA_EXCEEDED
+                correlationId: demo-transferencia-001
+                outcome: NOT_SENT
+                retryAt: '2026-12-13T10:15:01-05:00'
+        '500':
+          description: |
+            Rechazo técnico confirmado previo al envío o error general del core
+            que deja incierto el débito. outcome distingue ambos casos.
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+          content:
+            application/problem+json:
+              schema:
+                oneOf:
+                  - allOf:
+                      - $ref: '#/components/schemas/InvalidSoapOperationProblem'
+                      - $ref: '#/components/schemas/NotSentOutcome'
+                  - $ref: '#/components/schemas/UncertainCoreProblem'
+              examples:
+                operacionSoapIncompatible:
+                  value:
+                    type: 'urn:bancointernacional:arquetipo:core-adapter:problem:invalid-soap-operation'
+                    title: Operación SOAP incompatible
+                    status: 500
+                    detail: El conector rechazó la operación SOAP antes de enviarla al core.
+                    reasonCode: INVALID_SOAP_OPERATION
+                    correlationId: demo-transferencia-001
+                    outcome: NOT_SENT
+                codigoGeneral99:
+                  value:
+                    type: 'urn:bancointernacional:arquetipo:core-adapter:problem:core-general-error'
+                    title: Error general del core
+                    status: 500
+                    detail: El core informó un error general y el resultado del débito sigue incierto.
+                    reasonCode: CORE_GENERAL_ERROR
+                    correlationId: demo-transferencia-001
+                    outcome: UNKNOWN
+                    coreCode: '99'
+                faultGenerico:
+                  value:
+                    type: 'urn:bancointernacional:arquetipo:core-adapter:problem:core-soap-fault'
+                    title: Fallo SOAP del core
+                    status: 500
+                    detail: El Fault recibido deja incierto el resultado del débito.
+                    reasonCode: CORE_SOAP_FAULT
+                    correlationId: demo-transferencia-001
+                    outcome: UNKNOWN
+        '502':
+          description: |
+            Se interrumpió el transporte tras un posible envío o se recibió una
+            respuesta SOAP inválida, incompleta o que incumple el contrato.
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/UncertainExecutionProblem'
+                  - $ref: '#/components/schemas/DependencyResponseProblem'
+                  - type: object
+                    properties:
+                      reasonCode:
+                        enum: [CORE_TRANSPORT_ERROR, INVALID_SOAP_RESPONSE]
+              examples:
+                falloTransporte:
+                  value:
+                    type: 'urn:bancointernacional:arquetipo:core-adapter:problem:core-transport-error'
+                    title: Fallo de transporte hacia el core
+                    status: 502
+                    detail: Se perdió la respuesta después de un posible envío de la transferencia.
+                    reasonCode: CORE_TRANSPORT_ERROR
+                    correlationId: demo-transferencia-001
+                    outcome: UNKNOWN
+                respuestaInvalida:
+                  value:
+                    type: 'urn:bancointernacional:arquetipo:core-adapter:problem:invalid-soap-response'
+                    title: Respuesta SOAP inválida
+                    status: 502
+                    detail: La respuesta recibida incumple el contrato SOAP de ejecución.
+                    reasonCode: INVALID_SOAP_RESPONSE
+                    correlationId: demo-transferencia-001
+                    outcome: UNKNOWN
+        '503':
+          description: El conector rechazó el envío por la ventana nocturna del core.
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ProblemDetails'
+                  - $ref: '#/components/schemas/NotSentOutcome'
+                  - type: object
+                    required: [retryAt]
+                    properties:
+                      status:
+                        const: 503
+                      reasonCode:
+                        const: CORE_NIGHT_WINDOW
+                      retryAt:
+                        $ref: '#/components/schemas/RetryAt'
+              example:
+                type: 'urn:bancointernacional:arquetipo:core-adapter:problem:core-night-window'
+                title: Ventana nocturna del core
+                status: 503
+                detail: El conector informó la próxima apertura para operaciones monetarias.
+                reasonCode: CORE_NIGHT_WINDOW
+                correlationId: demo-transferencia-001
+                outcome: NOT_SENT
+                retryAt: '2026-12-13T01:30:00-05:00'
+        '504':
+          description: Venció la espera de respuesta del core o del conector tras un posible envío.
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/UncertainExecutionProblem'
+                  - $ref: '#/components/schemas/DependencyTimeoutProblem'
+              examples:
+                timeoutEnElCore:
+                  value:
+                    type: 'urn:bancointernacional:arquetipo:core-adapter:problem:core-response-timeout'
+                    title: Tiempo de respuesta del core agotado
+                    status: 504
+                    detail: El conector agotó su espera y el resultado del débito sigue incierto.
+                    reasonCode: CORE_RESPONSE_TIMEOUT
+                    correlationId: demo-transferencia-001
+                    outcome: UNKNOWN
+                timeoutAlEsperarAlConector:
+                  value:
+                    type: 'urn:bancointernacional:arquetipo:core-adapter:problem:connector-response-timeout'
+                    title: Tiempo de respuesta del conector agotado
+                    status: 504
+                    detail: El adaptador agotó su espera y el resultado del débito sigue incierto.
+                    reasonCode: CONNECTOR_RESPONSE_TIMEOUT
+                    correlationId: demo-transferencia-001
+                    outcome: UNKNOWN
+    get:
+      tags: [Transferencias]
+      operationId: queryTransfers
+      summary: Consultar transferencias por cuenta de origen y fecha
+      description: |
+        Consulta evidencia de ejecución por cuenta de origen y día calendario
+        en America/Guayaquil. Devuelve todas las coincidencias del core y
+        conserva el desplazamiento horario de las fechas de ejecución. Una
+        consulta exitosa sin coincidencias devuelve una lista vacía. El
+        consumidor interpreta la evidencia para la conciliación. Los logs de
+        acceso excluyen los números de cuenta de los parámetros de consulta.
+      parameters:
+        - name: sourceAccount
+          in: query
+          required: true
+          description: Cuenta de origen. Conserva los ceros a la izquierda.
+          schema:
+            $ref: '#/components/schemas/AccountNumber'
+          example: '00001234'
+        - name: date
+          in: query
+          required: true
+          description: Día calendario en America/Guayaquil, en formato AAAA-MM-DD.
+          schema:
+            type: string
+            format: date
+          example: '2026-12-13'
+      responses:
+        '200':
+          description: Consulta completada. La lista contiene cero o más coincidencias.
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+            Cache-Control:
+              required: true
+              description: Evita almacenar la evidencia consultada en caché.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransferQueryResult'
+              examples:
+                conCoincidencias:
+                  value:
+                    transfers:
+                      - coreReference: CORE-000001
+                        sourceAccount: '00001234'
+                        destinationAccount: '00102030'
+                        destinationBankCode: '002'
+                        amount: '125.50'
+                        currency: USD
+                        executedAt: '2026-12-13T10:15:00-05:00'
+                sinCoincidencias:
+                  value:
+                    transfers: []
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '429':
+          description: El conector rechazó la consulta por agotamiento del cupo B2B.
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/QuotaProblem'
+                  - $ref: '#/components/schemas/QueryProblemFields'
+              example:
+                type: 'urn:bancointernacional:arquetipo:core-adapter:problem:core-tps-quota-exceeded'
+                title: Cupo B2B agotado
+                status: 429
+                detail: El conector rechazó la consulta antes de enviarla al core.
+                reasonCode: CORE_TPS_QUOTA_EXCEEDED
+                correlationId: demo-consulta-001
+                retryAt: '2026-12-13T10:15:01-05:00'
+        '500':
+          description: El conector rechazó la operación SOAP por una incompatibilidad de integración.
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/InvalidSoapOperationProblem'
+                  - $ref: '#/components/schemas/QueryProblemFields'
+              example:
+                type: 'urn:bancointernacional:arquetipo:core-adapter:problem:invalid-soap-operation'
+                title: Operación SOAP incompatible
+                status: 500
+                detail: El conector rechazó la operación SOAP de consulta.
+                reasonCode: INVALID_SOAP_OPERATION
+                correlationId: demo-consulta-001
+        '502':
+          description: |
+            La consulta falló por transporte, por un Fault del core o por una
+            respuesta SOAP inválida o incompleta.
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/DependencyResponseProblem'
+                  - $ref: '#/components/schemas/QueryProblemFields'
+              example:
+                type: 'urn:bancointernacional:arquetipo:core-adapter:problem:core-soap-fault'
+                title: Fallo SOAP del core
+                status: 502
+                detail: El core devolvió un Fault al procesar la consulta.
+                reasonCode: CORE_SOAP_FAULT
+                correlationId: demo-consulta-001
+        '504':
+          description: Venció la espera de respuesta del core o del conector durante la consulta.
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/DependencyTimeoutProblem'
+                  - $ref: '#/components/schemas/QueryProblemFields'
+              example:
+                type: 'urn:bancointernacional:arquetipo:core-adapter:problem:core-response-timeout'
+                title: Tiempo de respuesta del core agotado
+                status: 504
+                detail: Venció la espera de respuesta durante la consulta de transferencias.
+                reasonCode: CORE_RESPONSE_TIMEOUT
+                correlationId: demo-consulta-001
+
+components:
+  parameters:
+    CorrelationId:
+      name: X-Correlation-Id
+      in: header
+      required: false
+      description: Identificador de la secuencia. El adaptador genera uno si se omite y lo propaga al conector.
+      schema:
+        $ref: '#/components/schemas/CorrelationId'
+      example: demo-transferencia-001
+  headers:
+    CorrelationId:
+      required: true
+      description: Identificador de correlación usado en la solicitud y las llamadas que origina.
+      schema:
+        $ref: '#/components/schemas/CorrelationId'
+  responses:
+    InvalidRequest:
+      description: Solicitud inválida. La validación ocurre antes de llamar al conector.
+      headers:
+        X-Correlation-Id:
+          $ref: '#/components/headers/CorrelationId'
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/ProblemDetails'
+              - type: object
+                properties:
+                  status:
+                    const: 400
+                  reasonCode:
+                    const: INVALID_REQUEST
+                  outcome: false
+                  coreCode: false
+                  retryAt: false
+          example:
+            type: 'urn:bancointernacional:arquetipo:core-adapter:problem:invalid-request'
+            title: Solicitud inválida
+            status: 400
+            detail: Completa los campos obligatorios y verifica su formato.
+            reasonCode: INVALID_REQUEST
+            correlationId: demo-peticion-001
+  schemas:
+    CorrelationId:
+      type: string
+      minLength: 1
+      description: Identificador opaco, ajeno a los datos bancarios de la transferencia.
+    AccountNumber:
+      type: string
+      pattern: '^[0-9]+$'
+      description: Número de cuenta como texto, con ceros a la izquierda si aplica.
+    BankCode:
+      type: string
+      minLength: 1
+      pattern: '\S'
+      description: Código de banco destino en texto. Se conserva su representación.
+    Amount:
+      type: string
+      pattern: '^[0-9]+(\.[0-9]{1,2})?$'
+      not:
+        pattern: '^0+(\.0{1,2})?$'
+      description: Importe positivo como texto decimal, con punto y hasta dos decimales.
+    Currency:
+      type: string
+      const: USD
+    TransferRequest:
+      type: object
+      required: [sourceAccount, destinationAccount, amount, currency]
+      properties:
+        sourceAccount:
+          $ref: '#/components/schemas/AccountNumber'
+        destinationAccount:
+          $ref: '#/components/schemas/AccountNumber'
+        destinationBankCode:
+          $ref: '#/components/schemas/BankCode'
+        amount:
+          $ref: '#/components/schemas/Amount'
+        currency:
+          $ref: '#/components/schemas/Currency'
+    ExecutionConfirmed:
+      type: object
+      required: [outcome, coreCode]
+      properties:
+        outcome:
+          type: string
+          const: EXECUTION_CONFIRMED
+        coreCode:
+          type: string
+          const: '00'
+        coreReference:
+          type: string
+          minLength: 1
+          description: Referencia informada por el core cuando está presente en la respuesta SOAP.
+    TransferQueryResult:
+      type: object
+      required: [transfers]
+      properties:
+        transfers:
+          type: array
+          items:
+            $ref: '#/components/schemas/RecordedTransfer'
+    RecordedTransfer:
+      type: object
+      required: [coreReference, sourceAccount, destinationAccount, amount, currency, executedAt]
+      properties:
+        coreReference:
+          type: string
+          minLength: 1
+        sourceAccount:
+          $ref: '#/components/schemas/AccountNumber'
+        destinationAccount:
+          $ref: '#/components/schemas/AccountNumber'
+        destinationBankCode:
+          $ref: '#/components/schemas/BankCode'
+        amount:
+          $ref: '#/components/schemas/Amount'
+        currency:
+          $ref: '#/components/schemas/Currency'
+        executedAt:
+          type: string
+          format: date-time
+          description: Fecha y hora de ejecución con el desplazamiento informado por el core.
+    ProblemDetails:
+      type: object
+      description: Error HTTP con un motivo estable y un identificador de correlación.
+      required: [type, title, status, detail, reasonCode, correlationId]
+      properties:
+        type:
+          type: string
+          format: uri
+          description: Identificador del tipo de problema.
+        title:
+          type: string
+          minLength: 1
+        status:
+          type: integer
+          minimum: 400
+          maximum: 599
+          description: Coincide con el estado HTTP de la respuesta.
+        detail:
+          type: string
+          minLength: 1
+        instance:
+          type: string
+          format: uri-reference
+        reasonCode:
+          type: string
+          minLength: 1
+          description: Código técnico del conector o motivo equivalente determinado por el adaptador.
+        correlationId:
+          $ref: '#/components/schemas/CorrelationId'
+    RetryAt:
+      type: string
+      format: date-time
+      description: Primera fecha y hora para considerar otra solicitud, con el desplazamiento del conector.
+    NotSentOutcome:
+      type: object
+      required: [outcome]
+      properties:
+        outcome:
+          type: string
+          const: NOT_SENT
+        coreCode: false
+    QueryProblemFields:
+      type: object
+      properties:
+        outcome: false
+        coreCode: false
+    UncertainExecutionProblem:
+      allOf:
+        - $ref: '#/components/schemas/ProblemDetails'
+        - type: object
+          required: [outcome]
+          properties:
+            outcome:
+              type: string
+              const: UNKNOWN
+            retryAt: false
+    QuotaProblem:
+      allOf:
+        - $ref: '#/components/schemas/ProblemDetails'
+        - type: object
+          required: [retryAt]
+          properties:
+            status:
+              const: 429
+            reasonCode:
+              const: CORE_TPS_QUOTA_EXCEEDED
+            retryAt:
+              $ref: '#/components/schemas/RetryAt'
+    InvalidSoapOperationProblem:
+      allOf:
+        - $ref: '#/components/schemas/ProblemDetails'
+        - type: object
+          properties:
+            status:
+              const: 500
+            reasonCode:
+              const: INVALID_SOAP_OPERATION
+            retryAt: false
+    UncertainCoreProblem:
+      allOf:
+        - $ref: '#/components/schemas/UncertainExecutionProblem'
+        - type: object
+          properties:
+            status:
+              const: 500
+            reasonCode:
+              enum: [CORE_GENERAL_ERROR, CORE_SOAP_FAULT]
+            coreCode:
+              type: string
+              const: '99'
+          if:
+            properties:
+              reasonCode:
+                const: CORE_GENERAL_ERROR
+          then:
+            required: [coreCode]
+          else:
+            properties:
+              coreCode: false
+    DependencyResponseProblem:
+      allOf:
+        - $ref: '#/components/schemas/ProblemDetails'
+        - type: object
+          properties:
+            status:
+              const: 502
+            reasonCode:
+              enum: [CORE_TRANSPORT_ERROR, INVALID_SOAP_RESPONSE, CORE_SOAP_FAULT]
+            retryAt: false
+            coreCode: false
+    DependencyTimeoutProblem:
+      allOf:
+        - $ref: '#/components/schemas/ProblemDetails'
+        - type: object
+          properties:
+            status:
+              const: 504
+            reasonCode:
+              enum: [CORE_RESPONSE_TIMEOUT, CONNECTOR_RESPONSE_TIMEOUT]
+            retryAt: false
+            coreCode: false
