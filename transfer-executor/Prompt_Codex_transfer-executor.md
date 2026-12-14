@@ -1,6 +1,6 @@
 # Implementar `transfer-executor`
 
-Implementa `transfer-executor/` como la API Process síncrona que ejecuta una orden aprobada del arquetipo de pagos a proveedores de Banco Internacional. Trabaja desde la raíz del repositorio y limita sus cambios a `transfer-executor/`. `payment-store`, `core-adapter`, `core-connector` y `core-mock` ya están construidos. Aplica el entregable 6 y la sección 7 de `Caso_Practico_Arquitecto_Integracion_APIs_Aspirante.pdf` para demostrar el pago de punta a punta, la trazabilidad y la protección frente a un timeout ambiguo.
+Implementa `transfer-executor/` como la API Process síncrona que ejecuta una orden aprobada del arquetipo de pagos a proveedores de Banco Internacional. Trabaja desde la raíz del repositorio y limita sus cambios a `transfer-executor/`. `payment-store`, `core-adapter`, `core-connector` y `core-mock` ya están construidos.
 
 El ejecutor reserva la orden y registra el posible envío en `payment-store`, solicita la transferencia a `core-adapter` y registra el resultado con el mismo intento. `payment-store` conserva el pago, el intento y el Outbox. El ejecutor consume REST/JSON. `core-adapter`, `core-connector` y `core-mock` componen el tramo SOAP. La conciliación y `consent-validator` quedan fuera de este arquetipo. La aprobación y la elegibilidad temporal se toman de la reserva de `payment-store`. Los contratos vigentes y este alcance prevalecen sobre las referencias anteriores a consentimiento, firmas, `BLOCKED` o conciliación automática.
 
