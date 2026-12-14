@@ -1,0 +1,630 @@
+openapi: 3.1.0
+info:
+  title: Transfer Executor API
+  version: 1.0.0
+  description: |
+    API Process interna que ejecuta de forma síncrona una orden registrada en
+    payment-store. La orden, los intentos y el Outbox se persisten en ese servicio.
+    El consumidor consulta el estado mediante GET /internal/v1/payments/{paymentId}
+    en la URL base de payment-store.
+servers:
+  - url: /
+    description: URL base del despliegue de transfer-executor.
+security: []
+tags:
+  - name: Ejecución de pagos
+
+paths:
+  /internal/v1/payments/{paymentId}/executions:
+    parameters:
+      - $ref: '#/components/parameters/PaymentId'
+      - $ref: '#/components/parameters/CorrelationId'
+    post:
+      tags: [Ejecución de pagos]
+      operationId: executePayment
+      summary: Ejecutar una orden de pago
+      description: |
+        Recibe solo el paymentId en la ruta. La orden se registra previamente
+        en payment-store. Los datos de transferencia provienen de la reserva.
+
+        1. Solicita la reserva mediante POST
+           /internal/v1/payments/{paymentId}/attempts en payment-store. Un
+           201 con la orden PROCESSING y su nuevo attemptId habilita el
+           siguiente paso. La reserva aplica para APPROVED y para DEFERRED
+           al cumplirse retryAt.
+        2. Registra la marca mediante PUT
+           /internal/v1/payments/{paymentId}/attempts/{attemptId}/dispatch-marker
+           en payment-store. Solo un 201 que confirma la creación de la marca
+           habilita el envío. Un 200 informa que ya existía y devuelve 409 al
+           consumidor. Ante una reserva o marca sin confirmación se detiene
+           la ejecución antes de llamar al adaptador.
+        3. Invoca una sola vez POST /internal/v1/transfers en core-adapter, que
+           se comunica con el core simulado a través de core-connector. La
+           espera del ejecutor debe dar margen a la espera configurada en el
+           adaptador. La demo usa 12 s en el adaptador y 8 s en el conector.
+        4. Registra el resultado mediante PUT
+           /internal/v1/payments/{paymentId}/attempts/{attemptId}/result en
+           payment-store. Envía el outcome y los campos de evidencia que
+           admite la variante del resultado. Un 201 de cierre o un 200 de
+           repetición, con el resultado esperado del mismo intento, confirma
+           la persistencia. Ante una falla recuperable o una respuesta ambigua,
+           repite ese PUT como máximo una vez, con el mismo intento y cuerpo.
+           El reintento se limita al registro del resultado.
+        5. Devuelve el estado del pago cuando el cierre esté confirmado. Si
+           sigue sin confirmarse, responde 503 PAYMENT_RESULT_NOT_CONFIRMED
+           con paymentId y attemptId. Consulta la orden en payment-store.
+
+        Un timeout ambiguo, un código 99 u otro resultado incierto deja
+        PENDING_RECONCILIATION al quedar registrado. En la demo, core-mock
+        registra el débito y demora 15 s en responder en el escenario de
+        timeout ambiguo. La orden incierta queda fuera de nuevas reservas.
+
+        Cada nuevo POST debe obtener su propia reserva. La misma correlación
+        acompaña la reserva, la marca, la llamada al adaptador y el registro
+        del resultado.
+      responses:
+        '200':
+          $ref: '#/components/responses/Executed'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '404':
+          $ref: '#/components/responses/PaymentNotFound'
+        '409':
+          $ref: '#/components/responses/ExecutionConflict'
+        '429':
+          $ref: '#/components/responses/QuotaExceeded'
+        '500':
+          $ref: '#/components/responses/ExecutionError'
+        '502':
+          $ref: '#/components/responses/DependencyError'
+        '503':
+          $ref: '#/components/responses/TemporarilyUnavailable'
+        '504':
+          $ref: '#/components/responses/ExecutionTimeout'
+
+components:
+  parameters:
+    PaymentId:
+      name: paymentId
+      in: path
+      required: true
+      description: UUID de una orden registrada en payment-store.
+      schema:
+        $ref: '#/components/schemas/Identifier'
+      example: 9a682c35-52df-4ad5-93c8-54ce39230ec4
+    CorrelationId:
+      name: X-Correlation-Id
+      in: header
+      required: false
+      description: Identificador opaco de trazabilidad. Si falta, el ejecutor genera uno.
+      schema:
+        $ref: '#/components/schemas/CorrelationId'
+      example: demo-e03-001
+  headers:
+    CorrelationId:
+      required: true
+      description: Identificador de correlación usado para la solicitud y las llamadas que origina.
+      schema:
+        $ref: '#/components/schemas/CorrelationId'
+
+  responses:
+    Executed:
+      description: El core confirmó la ejecución y payment-store confirmó el cierre.
+      headers:
+        X-Correlation-Id:
+          $ref: '#/components/headers/CorrelationId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ExecutionConfirmed'
+          example:
+            paymentId: 9a682c35-52df-4ad5-93c8-54ce39230ec4
+            attemptId: 27834d36-6e30-46c3-91a7-82b775a8a9b1
+            paymentStatus: EXECUTED
+            outcome: EXECUTION_CONFIRMED
+            coreCode: '00'
+            coreReference: CORE-000001
+
+    InvalidRequest:
+      description: UUID o cabecera inválidos, o presencia de un cuerpo en la solicitud.
+      headers:
+        X-Correlation-Id:
+          $ref: '#/components/headers/CorrelationId'
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/OperationProblem'
+              - properties:
+                  status:
+                    const: 400
+                  reasonCode:
+                    const: INVALID_REQUEST
+                  attemptId: false
+          example:
+            type: 'urn:bancointernacional:arquetipo:transfer-executor:problem:invalid-request'
+            title: Solicitud inválida
+            status: 400
+            detail: Usa un paymentId con formato UUID y envía la solicitud sin cuerpo.
+            reasonCode: INVALID_REQUEST
+            correlationId: demo-entrada-001
+
+    PaymentNotFound:
+      description: payment-store no encuentra la orden al solicitar la reserva.
+      headers:
+        X-Correlation-Id:
+          $ref: '#/components/headers/CorrelationId'
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/OperationProblem'
+              - required: [paymentId]
+                properties:
+                  status:
+                    const: 404
+                  reasonCode:
+                    const: PAYMENT_NOT_FOUND
+                  attemptId: false
+          example:
+            type: 'urn:bancointernacional:arquetipo:transfer-executor:problem:payment-not-found'
+            title: Orden de pago inexistente
+            status: 404
+            detail: No se encontró la orden indicada en payment-store.
+            reasonCode: PAYMENT_NOT_FOUND
+            correlationId: demo-reserva-001
+            paymentId: 9a682c35-52df-4ad5-93c8-54ce39230ec4
+
+    ExecutionConflict:
+      description: |
+        PAYMENT_NOT_RESERVABLE indica que la orden está en un estado que impide
+        reservarla. PAYMENT_RETRY_NOT_DUE indica que aún no se cumple retryAt.
+        PAYMENT_ATTEMPT_NOT_ACTIVE indica que el intento dejó de admitir la
+        marca. PAYMENT_DISPATCH_ALREADY_MARKED indica que payment-store devolvió
+        la marca existente con 200. En estos casos se detiene el flujo antes de
+        invocar a core-adapter.
+      headers:
+        X-Correlation-Id:
+          $ref: '#/components/headers/CorrelationId'
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/OperationProblem'
+              - required: [paymentId]
+                properties:
+                  status:
+                    const: 409
+                oneOf:
+                  - properties:
+                      reasonCode:
+                        enum: [PAYMENT_NOT_RESERVABLE, PAYMENT_RETRY_NOT_DUE]
+                      attemptId: false
+                  - required: [attemptId]
+                    properties:
+                      reasonCode:
+                        enum: [PAYMENT_ATTEMPT_NOT_ACTIVE, PAYMENT_DISPATCH_ALREADY_MARKED]
+          examples:
+            notReservable:
+              value:
+                type: 'urn:bancointernacional:arquetipo:transfer-executor:problem:payment-not-reservable'
+                title: Orden no reservable
+                status: 409
+                detail: El estado actual de la orden impide iniciar otro intento.
+                reasonCode: PAYMENT_NOT_RESERVABLE
+                correlationId: demo-e03-002
+                paymentId: 9a682c35-52df-4ad5-93c8-54ce39230ec4
+            notDue:
+              value:
+                type: 'urn:bancointernacional:arquetipo:transfer-executor:problem:payment-retry-not-due'
+                title: Orden diferida aún no elegible
+                status: 409
+                detail: La orden puede volver a reservarse a partir de retryAt.
+                reasonCode: PAYMENT_RETRY_NOT_DUE
+                correlationId: demo-diferido-002
+                paymentId: 9a682c35-52df-4ad5-93c8-54ce39230ec4
+                retryAt: '2026-12-14T01:30:00-05:00'
+            alreadyMarked:
+              value:
+                type: 'urn:bancointernacional:arquetipo:transfer-executor:problem:payment-dispatch-already-marked'
+                title: El intento ya tiene marca de envío
+                status: 409
+                detail: La marca existente impide iniciar otro envío para este intento.
+                reasonCode: PAYMENT_DISPATCH_ALREADY_MARKED
+                correlationId: demo-marca-001
+                paymentId: 9a682c35-52df-4ad5-93c8-54ce39230ec4
+                attemptId: 27834d36-6e30-46c3-91a7-82b775a8a9b1
+
+    QuotaExceeded:
+      description: El cupo B2B impidió el envío y la orden quedó registrada en DEFERRED.
+      headers:
+        X-Correlation-Id:
+          $ref: '#/components/headers/CorrelationId'
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/DeferredProblem'
+              - properties:
+                  status:
+                    const: 429
+                  reasonCode:
+                    const: CORE_TPS_QUOTA_EXCEEDED
+          example:
+            type: 'urn:bancointernacional:arquetipo:transfer-executor:problem:core-tps-quota-exceeded'
+            title: Cupo B2B agotado
+            status: 429
+            detail: La orden quedó diferida antes del envío y puede reservarse a partir de retryAt.
+            reasonCode: CORE_TPS_QUOTA_EXCEEDED
+            correlationId: demo-cupo-001
+            paymentId: 9a682c35-52df-4ad5-93c8-54ce39230ec4
+            attemptId: 27834d36-6e30-46c3-91a7-82b775a8a9b1
+            paymentStatus: DEFERRED
+            outcome: NOT_SENT
+            retryAt: '2026-12-13T10:15:01-05:00'
+
+    ExecutionError:
+      description: |
+        INVALID_SOAP_OPERATION deja FAILED tras un rechazo confirmado antes
+        del envío. CORE_GENERAL_ERROR y CORE_SOAP_FAULT recibidos con 500 de
+        core-adapter dejan PENDING_RECONCILIATION. En ambos casos el cierre
+        está confirmado. TRANSFER_EXECUTOR_ERROR identifica un fallo propio
+        del ejecutor sin estado de pago confirmado en la respuesta.
+      headers:
+        X-Correlation-Id:
+          $ref: '#/components/headers/CorrelationId'
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+              - properties:
+                  status:
+                    const: 500
+              - oneOf:
+                  - allOf:
+                      - $ref: '#/components/schemas/RecordedResultProblem'
+                      - properties:
+                          reasonCode:
+                            const: INVALID_SOAP_OPERATION
+                          paymentStatus:
+                            const: FAILED
+                          outcome:
+                            const: NOT_SENT
+                          coreCode: false
+                  - allOf:
+                      - $ref: '#/components/schemas/UncertainProblem'
+                      - properties:
+                          reasonCode:
+                            enum: [CORE_GENERAL_ERROR, CORE_SOAP_FAULT]
+                  - allOf:
+                      - $ref: '#/components/schemas/OperationProblem'
+                      - required: [paymentId]
+                        properties:
+                          reasonCode:
+                            const: TRANSFER_EXECUTOR_ERROR
+          examples:
+            invalidSoapOperation:
+              value:
+                type: 'urn:bancointernacional:arquetipo:transfer-executor:problem:invalid-soap-operation'
+                title: Operación SOAP incompatible
+                status: 500
+                detail: El conector rechazó la operación antes de enviarla al core y el fallo quedó registrado.
+                reasonCode: INVALID_SOAP_OPERATION
+                correlationId: demo-rechazo-001
+                paymentId: 9a682c35-52df-4ad5-93c8-54ce39230ec4
+                attemptId: 27834d36-6e30-46c3-91a7-82b775a8a9b1
+                paymentStatus: FAILED
+                outcome: NOT_SENT
+            coreGeneralError:
+              value:
+                type: 'urn:bancointernacional:arquetipo:transfer-executor:problem:core-general-error'
+                title: Resultado incierto del core
+                status: 500
+                detail: El código 99 del core dejó el débito incierto y ese resultado quedó registrado.
+                reasonCode: CORE_GENERAL_ERROR
+                correlationId: demo-codigo-99
+                paymentId: 9a682c35-52df-4ad5-93c8-54ce39230ec4
+                attemptId: 27834d36-6e30-46c3-91a7-82b775a8a9b1
+                paymentStatus: PENDING_RECONCILIATION
+                outcome: UNKNOWN
+                coreCode: '99'
+
+    DependencyError:
+      description: |
+        Un fallo incierto en el tramo hacia el core deja PENDING_RECONCILIATION
+        cuando payment-store confirma el cierre. Los motivos del adaptador se
+        conservan para su 502. Si el ejecutor pierde la comunicación con el
+        adaptador tras un posible envío o recibe una respuesta inválida que
+        impide determinar el resultado, registra UNKNOWN con
+        CORE_ADAPTER_TRANSPORT_ERROR o CORE_ADAPTER_INVALID_RESPONSE.
+
+        PAYMENT_STORE_INVALID_RESPONSE corresponde a una respuesta incompatible
+        de la reserva o de la marca y detiene el flujo antes del envío.
+        CORE_ADAPTER_REQUEST_REJECTED corresponde a un 400 INVALID_REQUEST
+        contractual de core-adapter, cuya validación precede al envío. Ese
+        rechazo queda fuera de las variantes de cierre de payment-store.
+        Conserva el intento y devuelve los identificadores para consultar la orden.
+      headers:
+        X-Correlation-Id:
+          $ref: '#/components/headers/CorrelationId'
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+              - properties:
+                  status:
+                    const: 502
+              - oneOf:
+                  - allOf:
+                      - $ref: '#/components/schemas/UncertainProblem'
+                      - properties:
+                          reasonCode:
+                            enum:
+                              - CORE_TRANSPORT_ERROR
+                              - INVALID_SOAP_RESPONSE
+                              - CORE_SOAP_FAULT
+                              - CORE_ADAPTER_TRANSPORT_ERROR
+                              - CORE_ADAPTER_INVALID_RESPONSE
+                  - allOf:
+                      - $ref: '#/components/schemas/OperationProblem'
+                      - required: [paymentId]
+                        properties:
+                          reasonCode:
+                            const: PAYMENT_STORE_INVALID_RESPONSE
+                  - allOf:
+                      - $ref: '#/components/schemas/OperationProblem'
+                      - required: [paymentId, attemptId]
+                        properties:
+                          reasonCode:
+                            const: CORE_ADAPTER_REQUEST_REJECTED
+          examples:
+            invalidSoapResponse:
+              value:
+                type: 'urn:bancointernacional:arquetipo:transfer-executor:problem:invalid-soap-response'
+                title: Respuesta del core inválida
+                status: 502
+                detail: La respuesta del core dejó incierto el débito y ese resultado quedó registrado.
+                reasonCode: INVALID_SOAP_RESPONSE
+                correlationId: demo-core-respuesta-001
+                paymentId: 9a682c35-52df-4ad5-93c8-54ce39230ec4
+                attemptId: 27834d36-6e30-46c3-91a7-82b775a8a9b1
+                paymentStatus: PENDING_RECONCILIATION
+                outcome: UNKNOWN
+            adapterRejectedRequest:
+              value:
+                type: 'urn:bancointernacional:arquetipo:transfer-executor:problem:core-adapter-request-rejected'
+                title: Solicitud de ejecución rechazada por el adaptador
+                status: 502
+                detail: El adaptador rechazó la solicitud antes de invocar al core. Consulte la orden por paymentId.
+                reasonCode: CORE_ADAPTER_REQUEST_REJECTED
+                correlationId: demo-validacion-adaptador-001
+                paymentId: 9a682c35-52df-4ad5-93c8-54ce39230ec4
+                attemptId: 27834d36-6e30-46c3-91a7-82b775a8a9b1
+
+    TemporarilyUnavailable:
+      description: |
+        CORE_NIGHT_WINDOW indica que el envío fue descartado por la ventana
+        nocturna y la orden quedó registrada en DEFERRED. PAYMENT_STORE_UNAVAILABLE
+        indica que la reserva o la marca no se confirmó y el ejecutor terminó
+        antes de invocar al adaptador. PAYMENT_RESULT_NOT_CONFIRMED indica que
+        el ejecutor no pudo confirmar el registro del resultado. En los dos
+        últimos casos consulta el estado de la orden en payment-store.
+      headers:
+        X-Correlation-Id:
+          $ref: '#/components/headers/CorrelationId'
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+              - properties:
+                  status:
+                    const: 503
+              - oneOf:
+                  - allOf:
+                      - $ref: '#/components/schemas/DeferredProblem'
+                      - properties:
+                          reasonCode:
+                            const: CORE_NIGHT_WINDOW
+                  - allOf:
+                      - $ref: '#/components/schemas/OperationProblem'
+                      - required: [paymentId]
+                        properties:
+                          reasonCode:
+                            const: PAYMENT_STORE_UNAVAILABLE
+                  - allOf:
+                      - $ref: '#/components/schemas/OperationProblem'
+                      - required: [paymentId, attemptId]
+                        properties:
+                          reasonCode:
+                            const: PAYMENT_RESULT_NOT_CONFIRMED
+          examples:
+            nightWindow:
+              value:
+                type: 'urn:bancointernacional:arquetipo:transfer-executor:problem:core-night-window'
+                title: Ventana nocturna del core
+                status: 503
+                detail: La orden quedó diferida antes del envío y puede reservarse a partir de retryAt.
+                reasonCode: CORE_NIGHT_WINDOW
+                correlationId: demo-ventana-001
+                paymentId: 9a682c35-52df-4ad5-93c8-54ce39230ec4
+                attemptId: 27834d36-6e30-46c3-91a7-82b775a8a9b1
+                paymentStatus: DEFERRED
+                outcome: NOT_SENT
+                retryAt: '2026-12-14T01:30:00-05:00'
+            resultNotConfirmed:
+              value:
+                type: 'urn:bancointernacional:arquetipo:transfer-executor:problem:payment-result-not-confirmed'
+                title: Registro del resultado no confirmado
+                status: 503
+                detail: No se pudo confirmar el cierre del intento. Consulte el estado de la orden en payment-store.
+                reasonCode: PAYMENT_RESULT_NOT_CONFIRMED
+                correlationId: demo-cierre-001
+                paymentId: 9a682c35-52df-4ad5-93c8-54ce39230ec4
+                attemptId: 27834d36-6e30-46c3-91a7-82b775a8a9b1
+            storeUnavailable:
+              value:
+                type: 'urn:bancointernacional:arquetipo:transfer-executor:problem:payment-store-unavailable'
+                title: Persistencia de pagos no disponible
+                status: 503
+                detail: No se confirmó la reserva. La ejecución terminó antes de invocar al adaptador.
+                reasonCode: PAYMENT_STORE_UNAVAILABLE
+                correlationId: demo-reserva-002
+                paymentId: 9a682c35-52df-4ad5-93c8-54ce39230ec4
+
+    ExecutionTimeout:
+      description: |
+        Agotó la espera en el core, en el conector o al esperar al adaptador
+        tras un posible envío. La orden quedó registrada en
+        PENDING_RECONCILIATION.
+      headers:
+        X-Correlation-Id:
+          $ref: '#/components/headers/CorrelationId'
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/UncertainProblem'
+              - properties:
+                  status:
+                    const: 504
+                  reasonCode:
+                    enum: [CORE_RESPONSE_TIMEOUT, CONNECTOR_RESPONSE_TIMEOUT, CORE_ADAPTER_RESPONSE_TIMEOUT]
+          example:
+            type: 'urn:bancointernacional:arquetipo:transfer-executor:problem:core-response-timeout'
+            title: Tiempo de respuesta del core agotado
+            status: 504
+            detail: El débito sigue incierto y la orden quedó registrada en PENDING_RECONCILIATION.
+            reasonCode: CORE_RESPONSE_TIMEOUT
+            correlationId: demo-e03-001
+            paymentId: 9a682c35-52df-4ad5-93c8-54ce39230ec4
+            attemptId: 27834d36-6e30-46c3-91a7-82b775a8a9b1
+            paymentStatus: PENDING_RECONCILIATION
+            outcome: UNKNOWN
+
+  schemas:
+    Identifier:
+      type: string
+      format: uuid
+    CorrelationId:
+      type: string
+      minLength: 1
+      pattern: '\S'
+    DateTime:
+      type: string
+      format: date-time
+      description: Instante en ISO 8601 con desplazamiento.
+    ExecutionConfirmed:
+      type: object
+      additionalProperties: false
+      required: [paymentId, attemptId, paymentStatus, outcome, coreCode]
+      properties:
+        paymentId:
+          $ref: '#/components/schemas/Identifier'
+        attemptId:
+          $ref: '#/components/schemas/Identifier'
+        paymentStatus:
+          const: EXECUTED
+        outcome:
+          const: EXECUTION_CONFIRMED
+        coreCode:
+          const: '00'
+        coreReference:
+          type: string
+          minLength: 1
+          description: Referencia informada por el core cuando viene en la respuesta.
+    ProblemDetails:
+      type: object
+      description: Error HTTP con los identificadores y la evidencia confirmada que correspondan.
+      additionalProperties: false
+      required: [type, title, status, detail, reasonCode, correlationId]
+      properties:
+        type:
+          type: string
+          format: uri
+          description: URI estable del problema.
+        title:
+          type: string
+          minLength: 1
+        status:
+          type: integer
+          minimum: 400
+          maximum: 599
+          description: Estado HTTP de esta respuesta.
+        detail:
+          type: string
+          minLength: 1
+          description: Detalle apto para el consumidor, sin cuentas, cuerpos de dependencias ni trazas internas.
+        instance:
+          type: string
+          format: uri-reference
+        reasonCode:
+          type: string
+          minLength: 1
+        correlationId:
+          $ref: '#/components/schemas/CorrelationId'
+          description: Mismo valor que la cabecera X-Correlation-Id.
+        paymentId:
+          $ref: '#/components/schemas/Identifier'
+        attemptId:
+          $ref: '#/components/schemas/Identifier'
+        paymentStatus:
+          type: string
+          enum: [DEFERRED, FAILED, PENDING_RECONCILIATION]
+          description: Estado derivado del resultado cuyo registro confirmó payment-store.
+        outcome:
+          type: string
+          enum: [NOT_SENT, UNKNOWN]
+        coreCode:
+          const: '99'
+        retryAt:
+          $ref: '#/components/schemas/DateTime'
+          description: Fecha y hora mínima de una nueva reserva.
+      dependentRequired:
+        attemptId: [paymentId]
+      if:
+        properties:
+          reasonCode:
+            enum: [PAYMENT_RETRY_NOT_DUE, CORE_TPS_QUOTA_EXCEEDED, CORE_NIGHT_WINDOW]
+      then:
+        required: [retryAt]
+      else:
+        properties:
+          retryAt: false
+    OperationProblem:
+      allOf:
+        - $ref: '#/components/schemas/ProblemDetails'
+        - properties:
+            paymentStatus: false
+            outcome: false
+            coreCode: false
+    RecordedResultProblem:
+      allOf:
+        - $ref: '#/components/schemas/ProblemDetails'
+        - required: [paymentId, attemptId, paymentStatus, outcome]
+    DeferredProblem:
+      allOf:
+        - $ref: '#/components/schemas/RecordedResultProblem'
+        - required: [retryAt]
+          properties:
+            paymentStatus:
+              const: DEFERRED
+            outcome:
+              const: NOT_SENT
+            coreCode: false
+    UncertainProblem:
+      allOf:
+        - $ref: '#/components/schemas/RecordedResultProblem'
+        - properties:
+            paymentStatus:
+              const: PENDING_RECONCILIATION
+            outcome:
+              const: UNKNOWN
+          if:
+            properties:
+              reasonCode:
+                const: CORE_GENERAL_ERROR
+          then:
+            required: [coreCode]
+          else:
+            properties:
+              coreCode: false
