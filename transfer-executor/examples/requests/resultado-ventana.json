@@ -1,0 +1,5 @@
+{
+  "outcome": "NOT_SENT",
+  "reasonCode": "CORE_NIGHT_WINDOW",
+  "retryAt": "2026-12-13T01:30:00-05:00"
+}

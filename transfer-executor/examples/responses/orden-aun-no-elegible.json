@@ -1,0 +1,10 @@
+{
+  "type": "urn:bancointernacional:arquetipo:transfer-executor:problem:payment-retry-not-due",
+  "title": "Orden diferida aún no elegible",
+  "status": 409,
+  "detail": "La orden puede volver a reservarse a partir de retryAt.",
+  "reasonCode": "PAYMENT_RETRY_NOT_DUE",
+  "correlationId": "demo-diferido-002",
+  "paymentId": "9a682c35-52df-4ad5-93c8-54ce39230ec4",
+  "retryAt": "2026-12-14T01:30:00-05:00"
+}

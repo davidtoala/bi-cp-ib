@@ -1,0 +1,10 @@
+{
+  "type": "urn:bancointernacional:arquetipo:transfer-executor:problem:payment-result-not-confirmed",
+  "title": "Registro del resultado no confirmado",
+  "status": 503,
+  "detail": "No se pudo confirmar el cierre del intento. Consulte el estado de la orden en payment-store.",
+  "reasonCode": "PAYMENT_RESULT_NOT_CONFIRMED",
+  "correlationId": "demo-cierre-001",
+  "paymentId": "9a682c35-52df-4ad5-93c8-54ce39230ec4",
+  "attemptId": "27834d36-6e30-46c3-91a7-82b775a8a9b1"
+}

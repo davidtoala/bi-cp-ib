@@ -1,0 +1,13 @@
+{
+  "type": "urn:bancointernacional:arquetipo:transfer-executor:problem:core-night-window",
+  "title": "Ventana nocturna del core",
+  "status": 503,
+  "detail": "La orden quedó diferida antes del envío y puede reservarse a partir de retryAt.",
+  "reasonCode": "CORE_NIGHT_WINDOW",
+  "correlationId": "demo-ventana-001",
+  "paymentId": "9a682c35-52df-4ad5-93c8-54ce39230ec4",
+  "attemptId": "27834d36-6e30-46c3-91a7-82b775a8a9b1",
+  "paymentStatus": "DEFERRED",
+  "outcome": "NOT_SENT",
+  "retryAt": "2026-12-14T01:30:00-05:00"
+}

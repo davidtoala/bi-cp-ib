@@ -1,0 +1,5 @@
+{
+  "outcome": "NOT_SENT",
+  "reasonCode": "CORE_TPS_QUOTA_EXCEEDED",
+  "retryAt": "2026-12-13T10:15:01-05:00"
+}

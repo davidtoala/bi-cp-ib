@@ -1,0 +1,12 @@
+{
+  "type": "urn:bancointernacional:arquetipo:transfer-executor:problem:core-response-timeout",
+  "title": "Tiempo de respuesta del core agotado",
+  "status": 504,
+  "detail": "El débito sigue incierto y la orden quedó registrada en PENDING_RECONCILIATION.",
+  "reasonCode": "CORE_RESPONSE_TIMEOUT",
+  "correlationId": "demo-e03-001",
+  "paymentId": "9a682c35-52df-4ad5-93c8-54ce39230ec4",
+  "attemptId": "27834d36-6e30-46c3-91a7-82b775a8a9b1",
+  "paymentStatus": "PENDING_RECONCILIATION",
+  "outcome": "UNKNOWN"
+}

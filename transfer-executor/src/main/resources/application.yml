@@ -1,0 +1,25 @@
+server:
+  address: 127.0.0.1
+  port: 8084
+
+spring:
+  application:
+    name: transfer-executor
+  mvc:
+    log-request-details: false
+
+executor:
+  payment-store:
+    base-url: http://127.0.0.1:8083
+    connect-timeout: 1s
+    response-timeout: 3s
+  core-adapter:
+    base-url: http://127.0.0.1:8082
+    connect-timeout: 1s
+    response-timeout: 16s
+
+logging:
+  pattern:
+    level: "%5p [correlationId=%X{correlationId}]"
+  level:
+    org.apache.coyote.http11.Http11Processor: "OFF"

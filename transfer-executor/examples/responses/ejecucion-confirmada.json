@@ -1,0 +1,8 @@
+{
+  "paymentId": "9a682c35-52df-4ad5-93c8-54ce39230ec4",
+  "attemptId": "27834d36-6e30-46c3-91a7-82b775a8a9b1",
+  "paymentStatus": "EXECUTED",
+  "outcome": "EXECUTION_CONFIRMED",
+  "coreCode": "00",
+  "coreReference": "CORE-000001"
+}
