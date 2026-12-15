@@ -1,0 +1,9 @@
+{
+  "type": "urn:bancointernacional:arquetipo:core-adapter:problem:core-response-timeout",
+  "title": "Tiempo de respuesta del core agotado",
+  "status": 504,
+  "detail": "El conector agotó su espera y el resultado del débito sigue incierto.",
+  "reasonCode": "CORE_RESPONSE_TIMEOUT",
+  "correlationId": "demo-transferencia-001",
+  "outcome": "UNKNOWN"
+}

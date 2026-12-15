@@ -91,7 +91,7 @@ class ExecutePaymentTest {
         // Arrange
         var scenario = new Scenario();
         scenario.reserveAndMark();
-        var confirmation = example("resultado-confirmado");
+        var confirmation = resultFixture("resultado-confirmado");
         scenario.core.reply(json(200, confirmation));
         scenario.store.reply(closed("EXECUTED", confirmation));
 
@@ -113,7 +113,7 @@ class ExecutePaymentTest {
         // Arrange
         var scenario = new Scenario();
         scenario.reserveAndMark();
-        var original = example(fixture);
+        var original = resultFixture(fixture);
         String retryAt = original.get("retryAt").stringValue();
         var normalized = original.deepCopy().put("retryAt", new RetryAt(retryAt).instant().toString());
         scenario.core.reply(problem(status, kind.name(), original));
@@ -135,7 +135,7 @@ class ExecutePaymentTest {
         // Arrange
         var scenario = new Scenario();
         scenario.reserveAndMark();
-        var rejection = example("resultado-rechazo-soap");
+        var rejection = resultFixture("resultado-rechazo-soap");
         scenario.core.reply(problem(500, "INVALID_SOAP_OPERATION", rejection));
         scenario.store.reply(closed("FAILED", rejection));
 
@@ -154,7 +154,7 @@ class ExecutePaymentTest {
         // Arrange
         var scenario = new Scenario();
         scenario.reserveAndMark();
-        var uncertainty = example("resultado-codigo-99");
+        var uncertainty = resultFixture("resultado-codigo-99");
         scenario.core.reply(problem(500, "CORE_GENERAL_ERROR", uncertainty));
         scenario.store.reply(closed("PENDING_RECONCILIATION", uncertainty));
 
@@ -205,8 +205,8 @@ class ExecutePaymentTest {
         assertThat(scenario.core.calls).hasSize(1);
     }
 
-    private static ObjectNode example(String name) {
-        try (var stream = ExecutePaymentTest.class.getResourceAsStream("/examples/requests/" + name + ".json")) {
+    private static ObjectNode resultFixture(String name) {
+        try (var stream = ExecutePaymentTest.class.getResourceAsStream("/fixtures/payment-store/" + name + ".json")) {
             return (ObjectNode) JSON.readTree(stream);
         } catch (IOException failure) {
             throw new AssertionError(failure);

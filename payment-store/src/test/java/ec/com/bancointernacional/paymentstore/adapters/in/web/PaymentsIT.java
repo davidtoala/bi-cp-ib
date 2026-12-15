@@ -55,7 +55,7 @@ class PaymentsIT {
     @Test
     void registraOrdenConLocationYCorrelacionIT() throws Exception {
         // Arrange
-        byte[] transfer = request("alta-orden.json");
+        byte[] transfer = request("registerPayment/alta_orden_req.json");
 
         // Act
         var response = mvc.perform(put(PAYMENT).header(HEADER, REQUEST_CID)
@@ -122,7 +122,7 @@ class PaymentsIT {
     void registraTimeoutYExponeEstadoEnConsultaIT() throws Exception {
         // Arrange
         store.seed(order(PROCESSING, 2, RESERVED), marked());
-        byte[] timeout = request("resultado-timeout.json");
+        byte[] timeout = request("recordAttemptResult/cierre_timeout_req.json");
 
         // Act
         var completed = mvc.perform(put(ATTEMPT + "/result").header(HEADER, REQUEST_CID)
@@ -160,7 +160,7 @@ class PaymentsIT {
         var currentOrder = order(PROCESSING, 4, NOW);
         store.seed(currentOrder, prior, latest);
         store.seedEvent(event);
-        byte[] repetition = request("resultado-diferido-ventana.json");
+        byte[] repetition = request("recordAttemptResult/cierre_diferido_ventana_req.json");
 
         // Act
         var response = mvc.perform(put(ATTEMPT + "/result").header(HEADER, REQUEST_CID)
@@ -184,7 +184,7 @@ class PaymentsIT {
         return new PaymentOrder(ID, status, version, CREATED, updated, null, TRANSFER);
     }
 
-    private static byte[] request(String file) throws IOException {
-        return new ClassPathResource("examples/requests/" + file).getContentAsByteArray();
+    private static byte[] request(String examplePath) throws IOException {
+        return new ClassPathResource("examples/" + examplePath).getContentAsByteArray();
     }
 }

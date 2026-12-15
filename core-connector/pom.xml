@@ -43,8 +43,8 @@
                 <directory>src/test/resources</directory>
             </testResource>
             <testResource>
-                <directory>examples/soap</directory>
-                <targetPath>examples/soap</targetPath>
+                <directory>examples</directory>
+                <targetPath>examples</targetPath>
             </testResource>
             <testResource>
                 <directory>contracts</directory>

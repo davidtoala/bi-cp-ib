@@ -1,0 +1,8 @@
+{
+  "type": "urn:bancointernacional:arquetipo:core-adapter:problem:invalid-soap-operation",
+  "title": "Operación SOAP incompatible",
+  "status": 500,
+  "detail": "El conector rechazó la operación SOAP de consulta.",
+  "reasonCode": "INVALID_SOAP_OPERATION",
+  "correlationId": "demo-consulta-001"
+}

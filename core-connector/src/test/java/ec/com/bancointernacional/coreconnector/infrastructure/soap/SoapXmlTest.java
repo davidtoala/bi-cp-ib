@@ -22,7 +22,7 @@ class SoapXmlTest {
         // Arrange
         SoapContract contract = SoapContract.forPath("/soap/WS_ConsultaTransferencia");
         String action = "urn:bancointernacional:arquetipo:core:consulta-transferencia:v1:WS_ConsultaTransferencia";
-        byte[] transfer = example("transferencia-request.xml");
+        byte[] transfer = example("WS_Transferencia/transferencia_req.xml");
 
         // Act
         Optional<ConnectorFault> result = SoapXml.validate(contract, action, transfer);

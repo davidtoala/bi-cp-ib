@@ -1,9 +1,0 @@
-{
-  "type": "urn:bancointernacional:arquetipo:transfer-executor:problem:payment-not-found",
-  "title": "Orden de pago inexistente",
-  "status": 404,
-  "detail": "No se encontró la orden indicada en payment-store.",
-  "reasonCode": "PAYMENT_NOT_FOUND",
-  "correlationId": "demo-reserva-001",
-  "paymentId": "9a682c35-52df-4ad5-93c8-54ce39230ec4"
-}

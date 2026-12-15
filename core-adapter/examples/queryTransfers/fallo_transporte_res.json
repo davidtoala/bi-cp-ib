@@ -1,0 +1,8 @@
+{
+  "type": "urn:bancointernacional:arquetipo:core-adapter:problem:core-transport-error",
+  "title": "Fallo de transporte hacia el core",
+  "status": 502,
+  "detail": "El transporte se interrumpió durante la consulta de transferencias.",
+  "reasonCode": "CORE_TRANSPORT_ERROR",
+  "correlationId": "demo-consulta-001"
+}

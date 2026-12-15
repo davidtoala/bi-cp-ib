@@ -1,0 +1,8 @@
+{
+  "type": "urn:bancointernacional:arquetipo:core-adapter:problem:invalid-request",
+  "title": "Solicitud inválida",
+  "status": 400,
+  "detail": "Completa los campos obligatorios y verifica su formato.",
+  "reasonCode": "INVALID_REQUEST",
+  "correlationId": "demo-peticion-001"
+}

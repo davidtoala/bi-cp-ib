@@ -18,7 +18,7 @@ Spring MVC valida la entrada y establece la correlación. Los casos de uso ejecu
 
 ### Contratos
 
-El [OpenAPI vigente](contracts/core-adapter.openapi.yaml) define la API REST con base relativa `/`. Allí están los cuerpos completos de `200`, `400`, `429`, `500`, `502`, `503` y `504` para las operaciones que los declaran. Usa el ejemplo de respuesta de cada escenario y sustituye su `correlationId` por el de la petición.
+El [OpenAPI vigente](contracts/core-adapter.openapi.yaml) define la API REST con base relativa `/`. Allí están los cuerpos completos de `200`, `400`, `429`, `500`, `502`, `503` y `504` para las operaciones que los declaran. Usa el ejemplo de respuesta de cada escenario y sustituye su `correlationId` por el de la petición. [Ejemplos por operación](examples/README.md)
 
 | Operación REST | Ruta SOAP y acción | Fuente SOAP relativa a `core-adapter/` |
 |---|---|---|
@@ -180,7 +180,7 @@ En la terminal de peticiones, desde `core-adapter/`, carga estas funciones. `--i
 $url = 'http://127.0.0.1:8082/internal/v1/transfers'
 
 function Invoke-TransferDemo {
-    param([string]$Id, [string]$File = '.\examples\json\transferencia-interbancaria.json')
+    param([string]$Id, [string]$File = '.\examples\executeTransfer\transferencia_interbancaria_req.json')
 
     curl.exe --silent --show-error --include --retry 0 --max-time 20 `
         --request POST "$url" `
@@ -200,7 +200,7 @@ function Invoke-QueryDemo {
 }
 ```
 
-El POST interbancario usa [transferencia-interbancaria.json](examples/json/transferencia-interbancaria.json) con origen `00001234`, destino `00102030`, banco `002` e importe `125.50` USD. El POST inválido usa [transferencia-invalida.json](examples/json/transferencia-invalida.json). En cada llamada comprueba `X-Correlation-Id` y, si aplica, el `correlationId` del problema. Compara el cuerpo con el ejemplo del [OpenAPI](contracts/core-adapter.openapi.yaml) indicado por método, estado y motivo.
+El POST interbancario usa [transferencia_interbancaria_req.json](examples/executeTransfer/transferencia_interbancaria_req.json) con origen `00001234`, destino `00102030`, banco `002` e importe `125.50` USD. El POST inválido usa [transferencia_invalida_req.json](examples/executeTransfer/transferencia_invalida_req.json). En cada llamada comprueba `X-Correlation-Id` y, si aplica, el `correlationId` del problema. Compara el cuerpo según la operación, el código HTTP y el motivo. [Ejemplos de respuesta](examples/README.md)
 
 ### E01, C01, C02, E02 y C03 con el arranque base
 
@@ -220,7 +220,7 @@ Invoke-QueryDemo 'demo-c02'
 Para E02 y C03 usa el arranque base. Espera `400 INVALID_REQUEST` y cero invocaciones al conector para las dos peticiones.
 
 ```powershell
-Invoke-TransferDemo 'demo-e02' '.\examples\json\transferencia-invalida.json'
+Invoke-TransferDemo 'demo-e02' '.\examples\executeTransfer\transferencia_invalida_req.json'
 Invoke-QueryDemo 'demo-c03' '2026-02-30'
 ```
 

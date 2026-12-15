@@ -37,7 +37,8 @@ class TransfersIT {
     private static final String PATH = "/internal/v1/transfers";
     private static final String CORRELATION_ID = "X-Correlation-Id";
     private static final String TRANSFER_ID = "demo-transferencia-001";
-    private static final String INTERBANK_JSON = "examples/json/transferencia-interbancaria.json";
+    private static final String EXECUTE_TRANSFER_EXAMPLES = "examples/executeTransfer/";
+    private static final String INTERBANK_JSON = EXECUTE_TRANSFER_EXAMPLES + "transferencia_interbancaria_req.json";
 
     @Test
     void ejecutaTransferenciaInterbancariaYPropagaCorrelacionIT() throws Exception {
@@ -52,9 +53,8 @@ class TransfersIT {
         var result = mvc.perform(request).andReturn().getResponse();
 
         // Assert
-        assertResponse(result, 200, MediaType.APPLICATION_JSON, TRANSFER_ID, """
-                {"outcome":"EXECUTION_CONFIRMED","coreCode":"00","coreReference":"CORE-000001"}
-                """);
+        assertResponse(result, 200, MediaType.APPLICATION_JSON, TRANSFER_ID,
+                new String(resource(EXECUTE_TRANSFER_EXAMPLES + "transferencia_interbancaria_res.json"), UTF_8));
         assertThat(transport.calls).hasSize(1);
         var call = transport.calls.getFirst();
         var sent = call.request();
@@ -82,18 +82,8 @@ class TransfersIT {
         var result = mvc.perform(request).andReturn().getResponse();
 
         // Assert
-        assertResponse(result, 503, MediaType.APPLICATION_PROBLEM_JSON, TRANSFER_ID, """
-                {
-                  "type":"urn:bancointernacional:arquetipo:core-adapter:problem:core-night-window",
-                  "title":"Ventana nocturna del core",
-                  "status":503,
-                  "detail":"El conector informó la próxima apertura para operaciones monetarias.",
-                  "reasonCode":"CORE_NIGHT_WINDOW",
-                  "correlationId":"demo-transferencia-001",
-                  "outcome":"NOT_SENT",
-                  "retryAt":"2026-12-13T01:30:00-05:00"
-                }
-                """);
+        assertResponse(result, 503, MediaType.APPLICATION_PROBLEM_JSON, TRANSFER_ID,
+                new String(resource(EXECUTE_TRANSFER_EXAMPLES + "ventana_nocturna_res.json"), UTF_8));
         assertThat(transport.calls).hasSize(1);
         assertThat(transport.calls.getFirst().request().correlationId()).isEqualTo(TRANSFER_ID);
     }
@@ -110,17 +100,8 @@ class TransfersIT {
         var result = mvc.perform(request).andReturn().getResponse();
 
         // Assert
-        assertResponse(result, 504, MediaType.APPLICATION_PROBLEM_JSON, TRANSFER_ID, """
-                {
-                  "type":"urn:bancointernacional:arquetipo:core-adapter:problem:core-response-timeout",
-                  "title":"Tiempo de respuesta del core agotado",
-                  "status":504,
-                  "detail":"El conector agotó su espera y el resultado del débito sigue incierto.",
-                  "reasonCode":"CORE_RESPONSE_TIMEOUT",
-                  "correlationId":"demo-transferencia-001",
-                  "outcome":"UNKNOWN"
-                }
-                """);
+        assertResponse(result, 504, MediaType.APPLICATION_PROBLEM_JSON, TRANSFER_ID,
+                new String(resource(EXECUTE_TRANSFER_EXAMPLES + "timeout_del_core_res.json"), UTF_8));
         assertThat(transport.calls).hasSize(1);
         assertThat(transport.calls.getFirst().request().path()).isEqualTo("/soap/WS_Transferencia");
     }
@@ -176,7 +157,7 @@ class TransfersIT {
         String valid = new String(resource(INTERBANK_JSON), UTF_8);
         String id = "demo-peticion-001";
         List<MockHttpServletRequestBuilder> invalidRequests = List.of(
-                transfer(resource("examples/json/transferencia-invalida.json"), id),
+                transfer(resource(EXECUTE_TRANSFER_EXAMPLES + "transferencia_invalida_req.json"), id),
                 transfer(valid.replace("\"00001234\"", "1234").getBytes(UTF_8), id),
                 transfer(valid.replace("\"125.50\"", "125.50").getBytes(UTF_8), id),
                 transfer("{".getBytes(UTF_8), id),
@@ -194,17 +175,9 @@ class TransfersIT {
         }
 
         // Assert
+        String expectedResponse = new String(resource(EXECUTE_TRANSFER_EXAMPLES + "transferencia_invalida_res.json"), UTF_8);
         for (var result : results) {
-            assertResponse(result, 400, MediaType.APPLICATION_PROBLEM_JSON, id, """
-                    {
-                      "type":"urn:bancointernacional:arquetipo:core-adapter:problem:invalid-request",
-                      "title":"Solicitud inválida",
-                      "status":400,
-                      "detail":"Completa los campos obligatorios y verifica su formato.",
-                      "reasonCode":"INVALID_REQUEST",
-                      "correlationId":"demo-peticion-001"
-                    }
-                    """);
+            assertResponse(result, 400, MediaType.APPLICATION_PROBLEM_JSON, id, expectedResponse);
         }
         assertThat(transport.calls).isEmpty();
         assertThat(MDC.get("correlationId")).isNull();

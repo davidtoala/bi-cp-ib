@@ -29,8 +29,9 @@ core-mock/
 ├── mvnw.cmd
 ├── .mvn/wrapper/
 ├── src/main/java/
-├── examples/requests/
-├── examples/responses/
+├── examples/
+│   ├── WS_Transferencia/
+│   └── WS_ConsultaTransferencia/
 └── README.md
 ```
 
@@ -59,25 +60,25 @@ Las entradas y salidas SOAP usan el tipo de contenido y las acciones de la secci
 - **Nombre** Ejecución exitosa.
 - **Descripción** El core simulado registra un débito y confirma la transferencia.
 - **Tipo** Positivo.
-- **Datos de entrada** Instancia en `SUCCESS`, `POST /soap/WS_Transferencia`, `SOAPAction` de transferencia, `Content-Type` SOAP y `examples/requests/transferencia.xml`.
+- **Datos de entrada** Instancia en `SUCCESS`, `POST /soap/WS_Transferencia`, `SOAPAction` de transferencia, `Content-Type` SOAP y `examples/WS_Transferencia/transferencia_req.xml`.
 - **Comportamiento y validaciones** Valida la solicitud, incrementa el contador de transferencias y registra el débito con una referencia propia antes de responder.
-- **Datos de salida** HTTP `200` SOAP, `codigoRespuesta=00` y `referenciaCore`. Usa `examples/responses/transferencia-00.xml` como ejemplo. La consulta de la misma cuenta y fecha devuelve la referencia registrada.
+- **Datos de salida** HTTP `200` SOAP, `codigoRespuesta=00` y `referenciaCore`. Usa `examples/WS_Transferencia/transferencia_00_res.xml` como ejemplo. La consulta de la misma cuenta y fecha devuelve la referencia registrada.
 
 ### E02 · `GENERAL_ERROR`
 
 - **Nombre** Error genérico del core.
 - **Descripción** El core simulado devuelve el código de negocio `99`.
 - **Tipo** Negativo.
-- **Datos de entrada** Instancia en `GENERAL_ERROR`, `POST /soap/WS_Transferencia`, cabeceras de transferencia y `examples/requests/transferencia.xml`.
+- **Datos de entrada** Instancia en `GENERAL_ERROR`, `POST /soap/WS_Transferencia`, cabeceras de transferencia y `examples/WS_Transferencia/transferencia_req.xml`.
 - **Comportamiento y validaciones** Valida la solicitud y cuenta su recepción. Conserva el registro de débitos previo.
-- **Datos de salida** HTTP `200` SOAP, `codigoRespuesta=99`, sin `referenciaCore`, según `examples/responses/transferencia-99.xml`. El contador aumenta en uno. El código `99` deja incierto el resultado para los consumidores de la integración.
+- **Datos de salida** HTTP `200` SOAP, `codigoRespuesta=99`, sin `referenciaCore`, según `examples/WS_Transferencia/transferencia_99_res.xml`. El contador aumenta en uno. El código `99` deja incierto el resultado para los consumidores de la integración.
 
 ### E03 · `AMBIGUOUS_TIMEOUT`
 
 - **Nombre** Timeout ambiguo con débito consultable.
 - **Descripción** El cliente agota su espera tras una transferencia que el simulador ya registró.
 - **Tipo** Negativo.
-- **Datos de entrada** Instancia nueva en `AMBIGUOUS_TIMEOUT` con `--delay-ms=15000`, `POST /soap/WS_Transferencia`, sus cabeceras SOAP y `examples/requests/transferencia.xml`.
+- **Datos de entrada** Instancia nueva en `AMBIGUOUS_TIMEOUT` con `--delay-ms=15000`, `POST /soap/WS_Transferencia`, sus cabeceras SOAP y `examples/WS_Transferencia/transferencia_req.xml`.
 - **Comportamiento y validaciones** Cuenta la solicitud, valida el XML, asigna referencia y registra el débito **antes de programar la demora**. Usa la demora de respuesta de MockServer y permite consultas concurrentes. Conserva el débito aunque el cliente cierre la conexión.
 - **Datos de salida** Transcurrida la demora, el simulador puede entregar HTTP `200` SOAP con `00` y `referenciaCore` si el cliente sigue conectado. El conector configurado a `8s` agota su espera y devuelve `CORE_RESPONSE_TIMEOUT` con `dispatchStatus=UNKNOWN`. La consulta posterior a la **misma instancia** devuelve el débito, con **una sola invocación a `WS_Transferencia`**.
 
@@ -86,33 +87,33 @@ Las entradas y salidas SOAP usan el tipo de contenido y las acciones de la secci
 - **Nombre** Recuperar transferencias registradas.
 - **Descripción** El cliente consulta los débitos de una cuenta de origen y un día.
 - **Tipo** Positivo.
-- **Datos de entrada** Instancia con uno o más débitos registrados. `POST /soap/WS_ConsultaTransferencia`, `SOAPAction` de consulta, `Content-Type` SOAP y `examples/requests/consulta.xml` con cuenta `00001234` y fecha `2026-12-13`.
+- **Datos de entrada** Instancia con uno o más débitos registrados. `POST /soap/WS_ConsultaTransferencia`, `SOAPAction` de consulta, `Content-Type` SOAP y `examples/WS_ConsultaTransferencia/consulta_req.xml` con cuenta `00001234` y fecha `2026-12-13`.
 - **Comportamiento y validaciones** Valida la cuenta y la fecha. Filtra por cuenta de origen y día calendario de ejecución en `America/Guayaquil`. Devuelve todas las coincidencias con los campos del WSDL, incluyendo la fecha y hora con su desplazamiento.
-- **Datos de salida** HTTP `200` SOAP con las transferencias que coinciden. Usa `examples/responses/consulta-con-registros.xml` como ejemplo. El contador de transferencias queda con el valor que tenía antes de consultar.
+- **Datos de salida** HTTP `200` SOAP con las transferencias que coinciden. Usa `examples/WS_ConsultaTransferencia/consulta_con_registros_res.xml` como ejemplo. El contador de transferencias queda con el valor que tenía antes de consultar.
 
 ### C02 · Consulta sin coincidencias
 
 - **Nombre** Recuperar una lista vacía.
 - **Descripción** La búsqueda válida no encuentra débitos para la cuenta y fecha solicitadas.
 - **Tipo** Positivo.
-- **Datos de entrada** Instancia recién iniciada, `POST /soap/WS_ConsultaTransferencia`, cabeceras de consulta y `examples/requests/consulta.xml`.
+- **Datos de entrada** Instancia recién iniciada, `POST /soap/WS_ConsultaTransferencia`, cabeceras de consulta y `examples/WS_ConsultaTransferencia/consulta_req.xml`.
 - **Comportamiento y validaciones** Aplica el mismo filtro de C01 sobre el registro vacío.
-- **Datos de salida** HTTP `200` SOAP con `transferencias` vacío, según `examples/responses/consulta-vacia.xml`.
+- **Datos de salida** HTTP `200` SOAP con `transferencias` vacío, según `examples/WS_ConsultaTransferencia/consulta_vacia_res.xml`.
 
 ### C03 · Fallo técnico de consulta
 
 - **Nombre** SOAP Fault del core al consultar.
 - **Descripción** La consulta válida encuentra una falla técnica simulada.
 - **Tipo** Negativo.
-- **Datos de entrada** Instancia con `--query-error=true`, `POST /soap/WS_ConsultaTransferencia`, cabeceras de consulta y `examples/requests/consulta.xml`.
+- **Datos de entrada** Instancia con `--query-error=true`, `POST /soap/WS_ConsultaTransferencia`, cabeceras de consulta y `examples/WS_ConsultaTransferencia/consulta_req.xml`.
 - **Comportamiento y validaciones** Valida la operación de consulta y aplica el fallo configurado. Conserva el registro de débitos y el contador monetario.
-- **Datos de salida** HTTP `500` con un SOAP Fault `Server` propio del core simulado, según `examples/responses/consulta-fault.xml`. El conector reenvía ese Fault. En la cadena con el adaptador, la consulta se reporta como `502 CORE_SOAP_FAULT`.
+- **Datos de salida** HTTP `500` con un SOAP Fault `Server` propio del core simulado, según `examples/WS_ConsultaTransferencia/fault_del_core_res.xml`. El conector reenvía ese Fault. En la cadena con el adaptador, la consulta se reporta como `502 CORE_SOAP_FAULT`.
 
 ## 4. Archivos XML de ejemplo
 
 Genera estos archivos en las rutas indicadas y úsalos como referencia para los comandos del README. Los valores son sintéticos. Verifica los elementos de negocio de los ejemplos contra los XSD de los WSDL canónicos. Las referencias de respuesta son ilustrativas. La ejecución real genera referencias y la consulta serializa el registro efectivo.
 
-### `examples/requests/transferencia.xml`
+### `examples/WS_Transferencia/transferencia_req.xml`
 
 ```xml
 <s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"
@@ -129,7 +130,7 @@ Genera estos archivos en las rutas indicadas y úsalos como referencia para los 
 </s:Envelope>
 ```
 
-### `examples/requests/consulta.xml`
+### `examples/WS_ConsultaTransferencia/consulta_req.xml`
 
 ```xml
 <s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"
@@ -143,7 +144,7 @@ Genera estos archivos en las rutas indicadas y úsalos como referencia para los 
 </s:Envelope>
 ```
 
-### `examples/responses/transferencia-00.xml`
+### `examples/WS_Transferencia/transferencia_00_res.xml`
 
 ```xml
 <s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"
@@ -157,7 +158,7 @@ Genera estos archivos en las rutas indicadas y úsalos como referencia para los 
 </s:Envelope>
 ```
 
-### `examples/responses/transferencia-99.xml`
+### `examples/WS_Transferencia/transferencia_99_res.xml`
 
 ```xml
 <s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"
@@ -170,7 +171,7 @@ Genera estos archivos en las rutas indicadas y úsalos como referencia para los 
 </s:Envelope>
 ```
 
-### `examples/responses/consulta-con-registros.xml`
+### `examples/WS_ConsultaTransferencia/consulta_con_registros_res.xml`
 
 ```xml
 <s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"
@@ -193,7 +194,7 @@ Genera estos archivos en las rutas indicadas y úsalos como referencia para los 
 </s:Envelope>
 ```
 
-### `examples/responses/consulta-vacia.xml`
+### `examples/WS_ConsultaTransferencia/consulta_vacia_res.xml`
 
 ```xml
 <s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"
@@ -206,7 +207,7 @@ Genera estos archivos en las rutas indicadas y úsalos como referencia para los 
 </s:Envelope>
 ```
 
-### `examples/responses/consulta-fault.xml`
+### `examples/WS_ConsultaTransferencia/fault_del_core_res.xml`
 
 ```xml
 <s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/">
@@ -235,7 +236,7 @@ curl.exe --version
 Get-Item .\target\core-mock.jar
 ```
 
-Presenta los arranques siguientes como opciones para el mismo puerto. Ejecuta uno por vez y espera el mensaje de disponibilidad. Detén la instancia con `Ctrl+C` antes de cambiar el escenario. El instante fijo corresponde a las 10:15 del 13 de diciembre en Guayaquil y coincide con la fecha de `consulta.xml`.
+Presenta los arranques siguientes como opciones para el mismo puerto. Ejecuta uno por vez y espera el mensaje de disponibilidad. Detén la instancia con `Ctrl+C` antes de cambiar el escenario. El instante fijo corresponde a las 10:15 del 13 de diciembre en Guayaquil y coincide con la fecha de `consulta_req.xml`.
 
 ```powershell
 java -jar .\target\core-mock.jar --port=1080 --scenario=SUCCESS --fixed-instant=2026-12-13T15:15:00Z
@@ -254,8 +255,8 @@ $rutaT = '/soap/WS_Transferencia'
 $rutaC = '/soap/WS_ConsultaTransferencia'
 $accionT = 'urn:bancointernacional:arquetipo:core:transferencia:v1:WS_Transferencia'
 $accionC = 'urn:bancointernacional:arquetipo:core:consulta-transferencia:v1:WS_ConsultaTransferencia'
-$xmlT = '.\examples\requests\transferencia.xml'
-$xmlC = '.\examples\requests\consulta.xml'
+$xmlT = '.\examples\WS_Transferencia\transferencia_req.xml'
+$xmlC = '.\examples\WS_ConsultaTransferencia\consulta_req.xml'
 
 function Invoke-CoreSoap {
     param([string]$Ruta, [string]$Accion, [string]$Archivo, [string]$Id, [int]$Espera = 20)

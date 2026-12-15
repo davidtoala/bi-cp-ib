@@ -1,0 +1,13 @@
+{
+  "transfers": [
+    {
+      "coreReference": "CORE-000001",
+      "sourceAccount": "00001234",
+      "destinationAccount": "00102030",
+      "destinationBankCode": "002",
+      "amount": "125.50",
+      "currency": "USD",
+      "executedAt": "2026-12-13T10:15:00-05:00"
+    }
+  ]
+}

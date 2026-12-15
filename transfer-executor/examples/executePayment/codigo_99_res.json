@@ -1,0 +1,14 @@
+{
+  "type": "urn:bancointernacional:arquetipo:transfer-executor:problem:core-general-error",
+  "title": "Resultado incierto del core",
+  "status": 500,
+  "detail": "El código 99 del core dejó el débito incierto y ese resultado quedó registrado.",
+  "instance": "/internal/v1/payments/9a682c35-52df-4ad5-93c8-54ce39230ec4/executions",
+  "reasonCode": "CORE_GENERAL_ERROR",
+  "correlationId": "demo-codigo-99",
+  "paymentId": "9a682c35-52df-4ad5-93c8-54ce39230ec4",
+  "attemptId": "27834d36-6e30-46c3-91a7-82b775a8a9b1",
+  "paymentStatus": "PENDING_RECONCILIATION",
+  "outcome": "UNKNOWN",
+  "coreCode": "99"
+}

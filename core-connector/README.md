@@ -49,9 +49,9 @@ Se emiten con HTTP `500` y `Content-Type: text/xml; charset=UTF-8`. `Envelope/Bo
 |---|---|---|---|
 | `CORE_NIGHT_WINDOW` | `Server` | `NOT_SENT` | Próxima apertura a las 01:30 locales. [Fault fuente](contracts/connector/CORE_NIGHT_WINDOW.soap.xml) |
 | `CORE_TPS_QUOTA_EXCEEDED` | `Server` | `NOT_SENT` | Vencimiento de la admisión más antigua. [Fault fuente](contracts/connector/CORE_TPS_QUOTA_EXCEEDED.soap.xml) |
-| `CORE_RESPONSE_TIMEOUT` | `Server` | `UNKNOWN` | Omitido. [Ejemplo](examples/soap/timeout-response.xml) |
-| `CORE_TRANSPORT_ERROR` | `Server` | `UNKNOWN` | Omitido. [Ejemplo](examples/soap/transport-error-response.xml) |
-| `INVALID_SOAP_OPERATION` | `Client` | `NOT_SENT` | Omitido. [Ejemplo](examples/soap/invalid-soap-operation-response.xml) |
+| `CORE_RESPONSE_TIMEOUT` | `Server` | `UNKNOWN` | Omitido. [Ejemplo](examples/WS_Transferencia/timeout_del_core_res.xml) |
+| `CORE_TRANSPORT_ERROR` | `Server` | `UNKNOWN` | Omitido. [Ejemplo](examples/WS_Transferencia/error_de_transporte_res.xml) |
+| `INVALID_SOAP_OPERATION` | `Client` | `NOT_SENT` | Omitido. [Ejemplo](examples/WS_ConsultaTransferencia/selector_incompatible_res.xml) |
 
 `retryAt` es un instante con desplazamiento local que indica cuándo volver a solicitar admisión. La decisión sigue sujeta al cupo y a la ventana del momento. Un timeout de consulta es un fallo técnico de la consulta. Un timeout de transferencia deja incierta la ejecución y se resuelve con evidencia del core. Los códigos de `connectorFault` se consumen en `detail` del Fault. `codigoRespuesta` pertenece a la respuesta de negocio.
 
@@ -59,20 +59,22 @@ Los estados HTTP y el XML recibidos del core se reenvían tal cual, incluido HTT
 
 ## Casos de uso
 
+[Ejemplos SOAP por operación](examples/README.md)
+
 | Caso | Entrada y condición | Resultado esperado |
 |---|---|---|
-| T01 · Ejecución confirmada | [Transferencia](examples/soap/transferencia-request.xml), cuenta `00001234`, importe `125.50`, horario habilitado y `SUCCESS`. | Un envío monetario. HTTP `200`, [`00` y referencia](examples/soap/transferencia-00-response.xml). |
-| T02 · Error general | Transferencia de T01 con `GENERAL_ERROR`. | Un envío monetario. HTTP `200`, [`99` sin referencia](examples/soap/transferencia-99-response.xml). |
+| T01 · Ejecución confirmada | [Transferencia](examples/WS_Transferencia/transferencia_req.xml), cuenta `00001234`, importe `125.50`, horario habilitado y `SUCCESS`. | Un envío monetario. HTTP `200`, [`00` y referencia](examples/WS_Transferencia/transferencia_00_res.xml). |
+| T02 · Error general | Transferencia de T01 con `GENERAL_ERROR`. | Un envío monetario. HTTP `200`, [`99` sin referencia](examples/WS_Transferencia/transferencia_99_res.xml). |
 | T03 · Ventana nocturna | Transferencia a las 23:30 del 12 de diciembre de 2026 en Guayaquil. | Cero envíos. `CORE_NIGHT_WINDOW`, `NOT_SENT`, `retryAt=2026-12-13T01:30:00-05:00`. |
 | T04 · Cupo compartido | Una consulta consumió el cupo de `1` a las 10:15 del 13 de diciembre de 2026 en Guayaquil. | Cero envíos de la transferencia. `CORE_TPS_QUOTA_EXCEEDED`, `NOT_SENT`, `retryAt=2026-12-13T10:15:01-05:00`. |
 | T05 · Timeout ambiguo | Transferencia con `AMBIGUOUS_TIMEOUT`, demora del core de 15 s y espera del conector de 8 s. | Un envío monetario. `CORE_RESPONSE_TIMEOUT` y `UNKNOWN`. Una consulta posterior recupera el débito del simulador. |
 | T06 · Fallo de transporte | Transferencia admitida y dependencia sin respuesta HTTP utilizable. | Una invocación del transporte. `CORE_TRANSPORT_ERROR` y `UNKNOWN`. |
-| C01 · Consulta nocturna con evidencia | [Consulta](examples/soap/consulta-request.xml) por cuenta `00001234` y fecha `2026-12-13` con un débito previo. | Un envío de consulta durante la ventana. HTTP `200` y [evidencia con la misma referencia](examples/soap/consulta-con-registro-response.xml). |
-| C02 · Consulta vacía | Consulta de C01 con un simulador recién iniciado. | HTTP `200` y [`transferencias` vacío](examples/soap/consulta-vacia-response.xml). |
+| C01 · Consulta nocturna con evidencia | [Consulta](examples/WS_ConsultaTransferencia/consulta_req.xml) por cuenta `00001234` y fecha `2026-12-13` con un débito previo. | Un envío de consulta durante la ventana. HTTP `200` y [evidencia con la misma referencia](examples/WS_ConsultaTransferencia/consulta_con_registro_res.xml). |
+| C02 · Consulta vacía | Consulta de C01 con un simulador recién iniciado. | HTTP `200` y [`transferencias` vacío](examples/WS_ConsultaTransferencia/consulta_vacia_res.xml). |
 | C03 · Consulta sin cupo | Dos consultas en el mismo instante con cupo `1`. | Primera HTTP `200`. Segunda HTTP `500` con Fault de cuota y cero envíos de la segunda solicitud. |
-| C04 · Fault de origen | Consulta con `--query-error=true` en el simulador. | Un envío de consulta. HTTP `500` y [Fault SOAP de origen](examples/soap/consulta-core-fault.xml), conservado byte a byte. |
+| C04 · Fault de origen | Consulta con `--query-error=true` en el simulador. | Un envío de consulta. HTTP `500` y [Fault SOAP de origen](examples/WS_ConsultaTransferencia/fault_del_core_res.xml), conservado byte a byte. |
 | E01 · Selector incompatible | Cuerpo de transferencia con ruta y acción de consulta. | Cero envíos. `INVALID_SOAP_OPERATION`, `Client` y `NOT_SENT`. |
-| E02 · Entrada inválida | Ruta inexistente, `GET`, tipo JSON o [XML truncado](examples/soap/xml-truncado-request.xml). | `404`, `405`, `415` y `400` respectivamente. Cuerpo vacío y cero envíos por solicitud. |
+| E02 · Entrada inválida | Ruta inexistente, `GET`, tipo JSON o [XML truncado](examples/WS_Transferencia/xml_truncado_req.xml). | `404`, `405`, `415` y `400` respectivamente. Cuerpo vacío y cero envíos por solicitud. |
 
 ## Requerimientos no funcionales
 
@@ -122,7 +124,7 @@ curl.exe --version
 
 El JAR ejecutable queda en `target/core-connector.jar`. Surefire ejecuta `*Test` en `test`. Failsafe ejecuta `*IT` en `integration-test` y valida sus resultados en `verify`. `skipUnitTests` vale `false` por defecto y se aplica solo a Surefire. `clean package` ejecuta las unitarias. `clean verify` ejecuta ambas suites.
 
-Los reportes XML y de texto quedan en `target/surefire-reports/` y `target/failsafe-reports/`. Las pruebas automáticas usan un reloj controlado y dobles en memoria. Las integraciones usan MockMvc en el proceso de pruebas, sin abrir puertos ni iniciar el simulador. Los recursos de ejemplo se copian desde `examples/soap/` y `contracts/` al classpath de pruebas.
+Los reportes XML y de texto quedan en `target/surefire-reports/` y `target/failsafe-reports/`. Las pruebas automáticas usan un reloj controlado y dobles en memoria. Las integraciones usan MockMvc en el proceso de pruebas, sin abrir puertos ni iniciar el simulador. Los recursos de ejemplo se copian desde `examples/` y `contracts/` al classpath de pruebas.
 
 ### Unitarias con JUnit Jupiter
 
@@ -189,8 +191,8 @@ $rutaT = '/soap/WS_Transferencia'
 $rutaC = '/soap/WS_ConsultaTransferencia'
 $accionT = 'urn:bancointernacional:arquetipo:core:transferencia:v1:WS_Transferencia'
 $accionC = 'urn:bancointernacional:arquetipo:core:consulta-transferencia:v1:WS_ConsultaTransferencia'
-$xmlT = '.\examples\soap\transferencia-request.xml'
-$xmlC = '.\examples\soap\consulta-request.xml'
+$xmlT = '.\examples\WS_Transferencia\transferencia_req.xml'
+$xmlC = '.\examples\WS_ConsultaTransferencia\consulta_req.xml'
 
 function Invoke-ConnectorSoap {
     param([string]$Ruta, [string]$Accion, [string]$Archivo, [string]$Id)
@@ -314,7 +316,7 @@ Invoke-ConnectorSoap $rutaC $accionC $xmlT 'demo-e01'
 Invoke-ConnectorSoap '/soap/Inexistente' $accionT $xmlT 'demo-e02-ruta'
 curl.exe --include --max-time 12 --request GET "$base$rutaT" --header 'X-Correlation-Id: demo-e02-metodo'
 curl.exe --include --max-time 12 --request POST "$base$rutaT" --header 'Content-Type: application/json' --header 'X-Correlation-Id: demo-e02-tipo' --data-binary '{}'
-Invoke-ConnectorSoap $rutaT $accionT '.\examples\soap\xml-truncado-request.xml' 'demo-e02-xml'
+Invoke-ConnectorSoap $rutaT $accionT '.\examples\WS_Transferencia\xml_truncado_req.xml' 'demo-e02-xml'
 ```
 
 ## Resultados verificados en Windows

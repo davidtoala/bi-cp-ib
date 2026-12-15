@@ -1,9 +1,0 @@
-{
-  "type": "urn:bancointernacional:arquetipo:transfer-executor:problem:payment-not-reservable",
-  "title": "Orden no reservable",
-  "status": 409,
-  "detail": "El estado actual de la orden impide iniciar otro intento.",
-  "reasonCode": "PAYMENT_NOT_RESERVABLE",
-  "correlationId": "demo-e03-002",
-  "paymentId": "9a682c35-52df-4ad5-93c8-54ce39230ec4"
-}

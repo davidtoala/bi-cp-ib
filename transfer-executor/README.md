@@ -44,11 +44,11 @@ La aprobación y la elegibilidad se comprueban en la reserva de `payment-store`.
 | Escenario y tipo | Entrada y validación | HTTP, ejemplo y efecto observable |
 |---|---|---|
 | Reserva y marca nuevas · Positivo | UUID existente en `APPROVED` o `DEFERRED` elegible, correlación válida y cuerpo ausente. `201` en reserva y marca del mismo intento. | Continúa a CU02 con un intento reservado y `possibleSendAt`. [Ejemplo de reserva en el OpenAPI del almacén](../payment-store/contracts/payment-store.openapi.yaml) |
-| Entrada inválida · Negativo | UUID inválido, cabecera múltiple o en blanco, o presencia de cuerpo. | `400 INVALID_REQUEST` con cero llamadas salientes. [JSON](examples/responses/solicitud-invalida.json) |
-| Orden inexistente · Negativo | UUID sin orden en el almacén. | `404 PAYMENT_NOT_FOUND` con `paymentId`. [JSON](examples/responses/orden-inexistente.json) |
-| Orden no reservable · Negativo | La orden está en un estado que impide otra reserva o aún debe esperar `retryAt`. | `409 PAYMENT_NOT_RESERVABLE` o `PAYMENT_RETRY_NOT_DUE`. El segundo conserva `retryAt`. Ambos detienen el envío. [Orden no reservable](examples/responses/orden-no-reservable.json) · [Diferimiento vigente](examples/responses/orden-aun-no-elegible.json) |
-| Marca previa o intento inactivo · Negativo | La marca devuelve `200` con el `attemptId` válido y `possibleSendAt`, o `409 PAYMENT_ATTEMPT_NOT_ACTIVE`. | `409 PAYMENT_DISPATCH_ALREADY_MARKED` o `PAYMENT_ATTEMPT_NOT_ACTIVE`, con ambos UUID y cero llamadas al adaptador. [Marca previa](examples/responses/marca-existente.json) |
-| Reserva o marca sin confirmar · Negativo | Respuesta fuera de contrato, error de transporte o almacén indisponible. | `502 PAYMENT_STORE_INVALID_RESPONSE` o `503 PAYMENT_STORE_UNAVAILABLE`. Incluye `attemptId` si ya se reservó y detiene el envío. [Almacén no disponible](examples/responses/almacen-no-disponible.json) |
+| Entrada inválida · Negativo | UUID inválido, cabecera múltiple o en blanco, o presencia de cuerpo. | `400 INVALID_REQUEST` con cero llamadas salientes. [JSON](examples/executePayment/solicitud_invalida_res.json) |
+| Orden inexistente · Negativo | UUID sin orden en el almacén. | `404 PAYMENT_NOT_FOUND` con `paymentId`. [JSON](examples/executePayment/orden_inexistente_res.json) |
+| Orden no reservable · Negativo | La orden está en un estado que impide otra reserva o aún debe esperar `retryAt`. | `409 PAYMENT_NOT_RESERVABLE` o `PAYMENT_RETRY_NOT_DUE`. El segundo conserva `retryAt`. Ambos detienen el envío. [Orden no reservable](examples/executePayment/orden_no_reservable_res.json) · [Diferimiento vigente](examples/executePayment/orden_aun_no_elegible_res.json) |
+| Marca previa o intento inactivo · Negativo | La marca devuelve `200` con el `attemptId` válido y `possibleSendAt`, o `409 PAYMENT_ATTEMPT_NOT_ACTIVE`. | `409 PAYMENT_DISPATCH_ALREADY_MARKED` o `PAYMENT_ATTEMPT_NOT_ACTIVE`, con ambos UUID y cero llamadas al adaptador. [Marca previa](examples/executePayment/marca_existente_res.json) |
+| Reserva o marca sin confirmar · Negativo | Respuesta fuera de contrato, error de transporte o almacén indisponible. | `502 PAYMENT_STORE_INVALID_RESPONSE` o `503 PAYMENT_STORE_UNAVAILABLE`. Incluye `attemptId` si ya se reservó y detiene el envío. [Almacén no disponible](examples/executePayment/almacen_no_disponible_res.json) |
 
 ### CU02. Ejecutar y registrar el resultado
 
@@ -56,20 +56,20 @@ Los datos provienen de la reserva. Cuentas, código de banco e importe se envía
 
 | Escenario y tipo | Entrada y validación | HTTP, ejemplo y efecto observable |
 |---|---|---|
-| Confirmación · Positivo | Adaptador `200 EXECUTION_CONFIRMED`, código `00` y referencia opcional. | `200 EXECUTED` tras [registrar la confirmación](examples/requests/resultado-confirmado.json). Una invocación monetaria. [JSON](examples/responses/ejecucion-confirmada.json) |
-| Ventana o cupo · Rechazo de negocio | `503 CORE_NIGHT_WINDOW` o `429 CORE_TPS_QUOTA_EXCEEDED` con `NOT_SENT` y fecha válida. | `503` o `429`, `DEFERRED` y `retryAt`. Cero invocaciones a `WS_Transferencia`. [Ventana](examples/responses/ventana-nocturna.json) · [Cupo](examples/responses/cupo-agotado.json) |
-| Operación SOAP incompatible · Rechazo definitivo | `500 INVALID_SOAP_OPERATION` con `NOT_SENT`. | `500 FAILED` tras confirmar el cierre. [Cuerpo de cierre](examples/requests/resultado-rechazo-soap.json) · [JSON](examples/responses/operacion-soap-incompatible.json) |
-| Error general o Fault · Incierto | `500 CORE_GENERAL_ERROR` con `UNKNOWN` y código `99`, o `500 CORE_SOAP_FAULT` con `UNKNOWN`. | `500 PENDING_RECONCILIATION` tras el cierre. [Cuerpo de cierre para código 99](examples/requests/resultado-codigo-99.json) · [JSON](examples/responses/codigo-99.json) |
-| Transporte o respuesta incompatible · Incierto | `502` contractual con `UNKNOWN`, respuesta inválida del adaptador o fallo de transporte después de la marca. | `502 PENDING_RECONCILIATION` con el motivo contractual, `CORE_ADAPTER_INVALID_RESPONSE` o `CORE_ADAPTER_TRANSPORT_ERROR`. [JSON](examples/responses/respuesta-core-invalida.json) |
-| Timeout ambiguo · Incierto | `504 CORE_RESPONSE_TIMEOUT` o `CONNECTOR_RESPONSE_TIMEOUT` con `UNKNOWN`, o timeout de respuesta al esperar al adaptador. | `504 PENDING_RECONCILIATION`. Un nuevo POST recibe `409`. El timeout propio usa `CORE_ADAPTER_RESPONSE_TIMEOUT`. [Cuerpo de cierre para timeout del core](examples/requests/resultado-timeout.json) · [JSON](examples/responses/timeout.json) |
-| Validación del adaptador · Negativo | `400 INVALID_REQUEST` contractual que precede al tramo SOAP. | `502 CORE_ADAPTER_REQUEST_REJECTED`. La orden conserva el intento marcado, consultable mediante ambos UUID. [JSON](examples/responses/solicitud-rechazada-adaptador.json) |
-| Primera confirmación del cierre perdida · Recuperación | El siguiente `PUT` idempotente confirma el mismo resultado. | Devuelve el estado del cierre confirmado, como `200 EXECUTED`. Dos PUT de cierre como máximo y una llamada monetaria. [JSON](examples/responses/ejecucion-confirmada.json) |
-| Cierre sin confirmar · Negativo | Rechazo definitivo o dos respuestas ambiguas al PUT. | `503 PAYMENT_RESULT_NOT_CONFIRMED` con ambos UUID. El cuerpo omite `paymentStatus` y `outcome`. [JSON](examples/responses/cierre-sin-confirmar.json) |
+| Confirmación · Positivo | Adaptador `200 EXECUTION_CONFIRMED`, código `00` y referencia opcional. | `200 EXECUTED` tras [registrar la confirmación](../payment-store/examples/recordAttemptResult/cierre_ejecutado_req.json). Una invocación monetaria. [JSON](examples/executePayment/ejecucion_confirmada_res.json) |
+| Ventana o cupo · Rechazo de negocio | `503 CORE_NIGHT_WINDOW` o `429 CORE_TPS_QUOTA_EXCEEDED` con `NOT_SENT` y fecha válida. | `503` o `429`, `DEFERRED` y `retryAt`. Cero invocaciones a `WS_Transferencia`. [Ventana](examples/executePayment/ventana_nocturna_res.json) · [Cupo](examples/executePayment/cupo_agotado_res.json) |
+| Operación SOAP incompatible · Rechazo definitivo | `500 INVALID_SOAP_OPERATION` con `NOT_SENT`. | `500 FAILED` tras confirmar el cierre. [Cuerpo de cierre](../payment-store/examples/recordAttemptResult/cierre_fallido_req.json) · [JSON](examples/executePayment/operacion_soap_incompatible_res.json) |
+| Error general o Fault · Incierto | `500 CORE_GENERAL_ERROR` con `UNKNOWN` y código `99`, o `500 CORE_SOAP_FAULT` con `UNKNOWN`. | `500 PENDING_RECONCILIATION` tras el cierre. [Cuerpo de cierre para código 99](../payment-store/examples/recordAttemptResult/cierre_codigo_99_req.json) · [JSON](examples/executePayment/codigo_99_res.json) |
+| Transporte o respuesta incompatible · Incierto | `502` contractual con `UNKNOWN`, respuesta inválida del adaptador o fallo de transporte después de la marca. | `502 PENDING_RECONCILIATION` con el motivo contractual, `CORE_ADAPTER_INVALID_RESPONSE` o `CORE_ADAPTER_TRANSPORT_ERROR`. [JSON](examples/executePayment/respuesta_core_invalida_res.json) |
+| Timeout ambiguo · Incierto | `504 CORE_RESPONSE_TIMEOUT` o `CONNECTOR_RESPONSE_TIMEOUT` con `UNKNOWN`, o timeout de respuesta al esperar al adaptador. | `504 PENDING_RECONCILIATION`. Un nuevo POST recibe `409`. El timeout propio usa `CORE_ADAPTER_RESPONSE_TIMEOUT`. [Cuerpo de cierre para timeout del core](../payment-store/examples/recordAttemptResult/cierre_timeout_req.json) · [JSON](examples/executePayment/timeout_del_core_res.json) |
+| Validación del adaptador · Negativo | `400 INVALID_REQUEST` contractual que precede al tramo SOAP. | `502 CORE_ADAPTER_REQUEST_REJECTED`. La orden conserva el intento marcado, consultable mediante ambos UUID. [JSON](examples/executePayment/solicitud_rechazada_adaptador_res.json) |
+| Primera confirmación del cierre perdida · Recuperación | El siguiente `PUT` idempotente confirma el mismo resultado. | Devuelve el estado del cierre confirmado, como `200 EXECUTED`. Dos PUT de cierre como máximo y una llamada monetaria. [JSON](examples/executePayment/ejecucion_confirmada_res.json) |
+| Cierre sin confirmar · Negativo | Rechazo definitivo o dos respuestas ambiguas al PUT. | `503 PAYMENT_RESULT_NOT_CONFIRMED` con ambos UUID. El cuerpo omite `paymentStatus` y `outcome`. [JSON](examples/executePayment/cierre_sin_confirmar_res.json) |
 | Fallo propio · Negativo | Error interno al procesar una ejecución. | `500 TRANSFER_EXECUTOR_ERROR` con `paymentId` y consulta posterior en el almacén. |
 
-Las respuestas satisfactorias usan `application/json`. Los errores usan `application/problem+json` y contienen `type`, `title`, `status`, `detail`, `reasonCode` y `correlationId`. Los problemas asociados a un `paymentId` incluyen `instance` con la ruta de ejecución y agregan los identificadores y la evidencia que admite cada esquema. [Ejemplos del OpenAPI](examples/responses/)
+Las respuestas satisfactorias usan `application/json`. Los errores usan `application/problem+json` y contienen `type`, `title`, `status`, `detail`, `reasonCode` y `correlationId`. Los problemas asociados a un `paymentId` incluyen `instance` con la ruta de ejecución y agregan los identificadores y la evidencia que admite cada esquema. [Ejemplos y comando de referencia](examples/README.md)
 
-El [JSON de alta](examples/requests/alta-orden.json) se envía a `payment-store`. Los [cuerpos de cierre](examples/requests/) del almacén se construyen según el resultado, incluidos `retryAt` para [ventana](examples/requests/resultado-ventana.json) y [cupo](examples/requests/resultado-cupo.json). Los ejemplos usan datos sintéticos.
+El [JSON de alta](manual-tests/payment-store/alta-orden.json) prepara la orden en `payment-store` para la demo. Los ejemplos de cierre del almacén incluyen `retryAt` para [ventana](../payment-store/examples/recordAttemptResult/cierre_diferido_ventana_req.json) y [cupo](../payment-store/examples/recordAttemptResult/cierre_diferido_cupo_req.json). Los ejemplos usan datos sintéticos.
 
 ## Requerimientos no funcionales
 
@@ -140,60 +140,301 @@ Surefire ejecuta los `*Test` con dobles síncronos de intercambio HTTP. Failsafe
 | Integración con MockMvc | Preparación y verificación |
 |---|---|
 | `ejecutaOrdenHastaCierreConfirmadoIT` | `200 EXECUTED`, referencia, orden de las cuatro llamadas y correlación compartida. |
-| `rechazaSolicitudConCuerpoIT` | `400` con Problem Details, correlación devuelta y cero llamadas salientes. |
-| `exponeTimeoutTrasGuardarResultadoInciertoIT` | `504` posterior al cierre `UNKNOWN`, con los UUID y una llamada monetaria. |
+| `difiereOrdenPorVentanaNocturnaIT` | El adaptador simula el rechazo por ventana. Verifica `503 CORE_NIGHT_WINDOW`, `DEFERRED`, `NOT_SENT` y el mismo `retryAt` en la respuesta y el resultado guardado en memoria. |
+| `difiereOrdenPorCupoAgotadoIT` | El adaptador simula el rechazo por cupo. Verifica `429 CORE_TPS_QUOTA_EXCEEDED`, `DEFERRED`, `NOT_SENT` y el mismo `retryAt` en la respuesta y el resultado guardado en memoria. |
+| `registraTimeoutAmbiguoYRechazaRepeticionIT` | El primer POST devuelve `504 CORE_RESPONSE_TIMEOUT` y guarda `UNKNOWN` en memoria. El almacén rechaza la nueva reserva. El segundo POST devuelve `409 PAYMENT_NOT_RESERVABLE` y el adaptador recibe una sola llamada de transferencia. |
 | `reintentaCierreSinReenviarTransferenciaIT` | Simula una confirmación perdida y un cierre idempotente confirmado. Comprueba ambos PUT con el mismo intento y cuerpo, una reserva, una marca y un envío. |
-| `devuelve503CuandoElCierreSigueInciertoIT` | Simula dos confirmaciones perdidas. Verifica ambos UUID, ausencia de estado en el problema y una sola llamada monetaria. |
 
 ## Demostración de punta a punta
 
-### Arranque base
+### Preparación común
 
-Usa una terminal de Windows PowerShell en cada carpeta y los JAR existentes de los módulos. Espera a que todos estén disponibles. Puedes revisar un puerto con `Test-NetConnection 127.0.0.1 -Port 8084`. Si cambias un puerto, ajusta la URL del consumidor correspondiente. Detén cada proceso de la demo con `Ctrl+C`.
-
-| Carpeta | Comando |
-|---|---|
-| `core-mock/` | `java -jar .\target\core-mock.jar --port=1080 --scenario=SUCCESS --fixed-instant=2026-12-13T15:15:00Z` |
-| `core-connector/` | `java -jar .\target\core-connector.jar --server.port=8081 --spring.profiles.active=local --connector.demo.fixed-instant=2026-12-13T15:15:00Z --connector.core.base-url=http://127.0.0.1:1080 --connector.core.response-timeout=8s` |
-| `core-adapter/` | `java -jar .\target\core-adapter.jar --server.port=8082 --adapter.connector.base-url=http://127.0.0.1:8081 --adapter.connector.response-timeout=12s` |
-| `payment-store/` | `java -jar .\target\payment-store.jar --spring.datasource.url=jdbc:h2:file:../transfer-executor/target/demo/payment-store` |
-| `transfer-executor/` | `java -jar .\target\transfer-executor.jar` |
-
-La URL H2 del ejemplo guarda las órdenes de la demo en `transfer-executor/target/demo/`. Usa un UUID nuevo por escenario. Desde `transfer-executor/`, prepara la orden, ejecútala y consulta el estado persistido.
+Usa Windows PowerShell, Java 25 y `curl.exe`. Si necesitas generar los cinco JAR, pega este bloque desde la raíz del repositorio.
 
 ```powershell
-$storeApi = 'http://127.0.0.1:8083/internal/v1/payments'
-$executorApi = 'http://127.0.0.1:8084/internal/v1/payments'
-$paymentId = [guid]::NewGuid().ToString()
-$cid = "demo-exec-$paymentId"
-$payment = "$storeApi/$paymentId"
-$execution = "$executorApi/$paymentId/executions"
-$body = (Resolve-Path '.\examples\requests\alta-orden.json').Path
-
-curl.exe --include --request PUT "$payment" --header "X-Correlation-Id: $cid" --header 'Content-Type: application/json' --data-binary "@$body"
-curl.exe --include --retry 0 --max-time 45 --request POST "$execution" --header "X-Correlation-Id: $cid"
-curl.exe --include --request GET "$payment" --header "X-Correlation-Id: $cid"
+foreach ($module in 'core-mock', 'core-connector', 'core-adapter', 'payment-store', 'transfer-executor') {
+    Push-Location ".\$module"
+    try {
+        .\mvnw.cmd package
+        if ($LASTEXITCODE -ne 0) {
+            throw "Falló la compilación de $module."
+        }
+    } finally {
+        Pop-Location
+    }
+}
 ```
+
+Abre seis terminales de PowerShell **en la raíz del repositorio**. Para cada escenario, pega los bloques en las terminales numeradas, de la 1 a la 6. Después de cada arranque, espera `core-mock listo` o el mensaje `Started ...` del servicio antes de pasar a la siguiente terminal.
+
+La demo usa los puertos locales `11080` y `18081` a `18084`. Al terminar cada escenario, detén los cinco procesos de la demo con `Ctrl+C`. Para ejecutar otro escenario, sigue sus seis bloques desde el inicio. Cada bloque cliente genera un UUID nuevo para la orden. Las órdenes se guardan en el H2 de la demo, bajo `transfer-executor/target/demo/manual/`.
 
 ### Escenarios manuales
 
-1. **Éxito.** Usa el arranque base con un mock nuevo. El alta devuelve `201 APPROVED`, el POST devuelve `200 EXECUTED` y el GET muestra el intento cerrado con el código `00` y su referencia. Comprueba en el mock `operacion=WS_Transferencia`, `contador=1` y la correlación del POST.
-2. **Ventana nocturna.** Inicia un mock nuevo en `SUCCESS` y reinicia el conector con `--connector.demo.fixed-instant=2026-12-13T04:30:00Z`, que corresponde a las 23:30 del 12 de diciembre en Guayaquil. Con una orden nueva, el POST devuelve `503 CORE_NIGHT_WINDOW` y el GET muestra `DEFERRED` con el instante de `retryAt=2026-12-13T01:30:00-05:00`. El mock registra cero transferencias.
-3. **Cupo.** Inicia un mock nuevo en `SUCCESS` y el conector con el instante hábil del arranque base y `--connector.quota.requests-per-second=1`. Consume el cupo con el GET al adaptador que aparece más abajo. Ese GET devuelve `200` y cuenta como una consulta. Ejecuta una orden nueva. El POST devuelve `429 CORE_TPS_QUOTA_EXCEEDED`, el GET del almacén muestra `DEFERRED` y el instante de `retryAt=2026-12-13T10:15:01-05:00`. El mock registra cero transferencias.
-4. **Timeout ambiguo.** Recupera el conector con el instante hábil, el cupo base y `8s` de espera. Conserva `12s` en el adaptador. Inicia un mock nuevo con `--port=1080 --scenario=AMBIGUOUS_TIMEOUT --delay-ms=15000 --fixed-instant=2026-12-13T15:15:00Z`. Guarda el POST y el GET. El POST devuelve `504 CORE_RESPONSE_TIMEOUT`, `UNKNOWN`, `PENDING_RECONCILIATION` y ambos UUID. El GET devuelve la orden en `PENDING_RECONCILIATION`, versión `3`, con el mismo intento cerrado y `possibleSendAt`. Repite el POST como se muestra abajo. Este POST recibe `409 PAYMENT_NOT_RESERVABLE`; la consulta posterior conserva intento y versión. Revisa la consola de la misma instancia del mock para comprobar una sola línea `operacion=WS_Transferencia` con `contador=1` y la correlación del primer POST.
+#### 1. Éxito
 
-Repite la ejecución y vuelve a consultar la orden del timeout con las mismas variables.
+El core simulado confirma el débito dentro del horario hábil y el ejecutor registra el resultado en la orden.
 
-```powershell
-curl.exe --include --retry 0 --max-time 45 --request POST "$execution" --header "X-Correlation-Id: $cid-repetido"
-curl.exe --include --request GET "$payment" --header "X-Correlation-Id: $cid-repetido"
-```
-
-Este GET al adaptador consume el cupo en el escenario 3. En el escenario 4, ejecútalo después de la repetición con el mismo mock y su propia correlación. La respuesta recupera la evidencia del débito simulado.
+**Terminal 1 · `core-mock`**
 
 ```powershell
-curl.exe --include --retry 0 --max-time 20 --get 'http://127.0.0.1:8082/internal/v1/transfers' --header 'X-Correlation-Id: demo-consulta-core' --data-urlencode 'sourceAccount=00001234' --data-urlencode 'date=2026-12-13'
+java -jar .\core-mock\target\core-mock.jar --port=11080 --scenario=SUCCESS --fixed-instant=2026-12-13T15:15:00Z
 ```
+
+**Terminal 2 · `core-connector`**
+
+```powershell
+java -jar .\core-connector\target\core-connector.jar `
+    --server.port=18081 --spring.profiles.active=local `
+    --connector.demo.fixed-instant=2026-12-13T15:15:00Z `
+    --connector.quota.requests-per-second=10 `
+    --connector.core.base-url=http://127.0.0.1:11080 --connector.core.response-timeout=8s
+```
+
+**Terminal 3 · `core-adapter`**
+
+```powershell
+java -jar .\core-adapter\target\core-adapter.jar --server.port=18082 `
+    --adapter.connector.base-url=http://127.0.0.1:18081 --adapter.connector.response-timeout=12s
+```
+
+**Terminal 4 · `payment-store`**
+
+```powershell
+java -jar .\payment-store\target\payment-store.jar --server.port=18083 `
+    '--spring.datasource.url=jdbc:h2:file:./transfer-executor/target/demo/manual/payment-store'
+```
+
+**Terminal 5 · `transfer-executor`**
+
+```powershell
+java -jar .\transfer-executor\target\transfer-executor.jar --server.port=18084 `
+    --executor.payment-store.base-url=http://127.0.0.1:18083 `
+    --executor.core-adapter.base-url=http://127.0.0.1:18082 --executor.core-adapter.response-timeout=16s
+```
+
+**Terminal 6 · Alta, ejecución y consulta**
+
+```powershell
+$paymentId = [guid]::NewGuid().ToString()
+$cid = "demo-exito-$paymentId"
+$payment = "http://127.0.0.1:18083/internal/v1/payments/$paymentId"
+$execution = "http://127.0.0.1:18084/internal/v1/payments/$paymentId/executions"
+
+curl.exe --silent --show-error --include --write-out '\n' --request PUT "$payment" `
+    --header "X-Correlation-Id: $cid" --header 'Content-Type: application/json' `
+    --data-binary '@.\transfer-executor\manual-tests\payment-store\alta-orden.json'
+curl.exe --silent --show-error --include --write-out '\n' --retry 0 --max-time 45 --request POST "$execution" `
+    --header "X-Correlation-Id: $cid"
+curl.exe --silent --show-error --include --write-out '\n' --request GET "$payment" --header "X-Correlation-Id: $cid"
+```
+
+**Verificación**
+
+- El PUT devuelve `201 APPROVED` y el POST devuelve `200 EXECUTED`.
+- El GET devuelve `200`, la orden `EXECUTED`, versión `3`, y el intento cerrado con `coreCode=00` y `coreReference=CORE-000001`.
+- En la terminal 1 aparece una sola línea con `operacion=WS_Transferencia`, `contador=1` y la correlación del POST.
+
+#### 2. Ventana nocturna
+
+El instante fijo corresponde a las 23:30 del 12 de diciembre en Guayaquil. El conector bloquea el envío y la orden queda diferida hasta la reapertura.
+
+**Terminal 1 · `core-mock`**
+
+```powershell
+java -jar .\core-mock\target\core-mock.jar --port=11080 --scenario=SUCCESS --fixed-instant=2026-12-13T04:30:00Z
+```
+
+**Terminal 2 · `core-connector`**
+
+```powershell
+java -jar .\core-connector\target\core-connector.jar `
+    --server.port=18081 --spring.profiles.active=local `
+    --connector.demo.fixed-instant=2026-12-13T04:30:00Z `
+    --connector.quota.requests-per-second=10 `
+    --connector.core.base-url=http://127.0.0.1:11080 --connector.core.response-timeout=8s
+```
+
+**Terminal 3 · `core-adapter`**
+
+```powershell
+java -jar .\core-adapter\target\core-adapter.jar --server.port=18082 `
+    --adapter.connector.base-url=http://127.0.0.1:18081 --adapter.connector.response-timeout=12s
+```
+
+**Terminal 4 · `payment-store`**
+
+```powershell
+java -jar .\payment-store\target\payment-store.jar --server.port=18083 `
+    '--spring.datasource.url=jdbc:h2:file:./transfer-executor/target/demo/manual/payment-store'
+```
+
+**Terminal 5 · `transfer-executor`**
+
+```powershell
+java -jar .\transfer-executor\target\transfer-executor.jar --server.port=18084 `
+    --executor.payment-store.base-url=http://127.0.0.1:18083 `
+    --executor.core-adapter.base-url=http://127.0.0.1:18082 --executor.core-adapter.response-timeout=16s
+```
+
+**Terminal 6 · Alta, ejecución y consulta**
+
+```powershell
+$paymentId = [guid]::NewGuid().ToString()
+$cid = "demo-ventana-$paymentId"
+$payment = "http://127.0.0.1:18083/internal/v1/payments/$paymentId"
+$execution = "http://127.0.0.1:18084/internal/v1/payments/$paymentId/executions"
+
+curl.exe --silent --show-error --include --write-out '\n' --request PUT "$payment" `
+    --header "X-Correlation-Id: $cid" --header 'Content-Type: application/json' `
+    --data-binary '@.\transfer-executor\manual-tests\payment-store\alta-orden.json'
+curl.exe --silent --show-error --include --write-out '\n' --retry 0 --max-time 45 --request POST "$execution" `
+    --header "X-Correlation-Id: $cid"
+curl.exe --silent --show-error --include --write-out '\n' --request GET "$payment" --header "X-Correlation-Id: $cid"
+```
+
+**Verificación**
+
+- El PUT devuelve `201 APPROVED` y el POST devuelve `503 CORE_NIGHT_WINDOW` con `outcome=NOT_SENT`.
+- El GET devuelve `200` y la orden `DEFERRED`, versión `3`. Comprueba que `retryAt` corresponde a `2026-12-13T01:30:00-05:00` en el POST y en el GET.
+- En la terminal 1 quedan registradas cero invocaciones a `WS_Transferencia`.
+
+#### 3. Cupo
+
+El conector admite una solicitud por segundo. El GET al adaptador consume la única admisión antes del POST. El reloj fijo mantiene el cupo agotado durante toda la prueba.
+
+**Terminal 1 · `core-mock`**
+
+```powershell
+java -jar .\core-mock\target\core-mock.jar --port=11080 --scenario=SUCCESS --fixed-instant=2026-12-13T15:15:00Z
+```
+
+**Terminal 2 · `core-connector`**
+
+```powershell
+java -jar .\core-connector\target\core-connector.jar `
+    --server.port=18081 --spring.profiles.active=local `
+    --connector.demo.fixed-instant=2026-12-13T15:15:00Z `
+    --connector.quota.requests-per-second=1 `
+    --connector.core.base-url=http://127.0.0.1:11080 --connector.core.response-timeout=8s
+```
+
+**Terminal 3 · `core-adapter`**
+
+```powershell
+java -jar .\core-adapter\target\core-adapter.jar --server.port=18082 `
+    --adapter.connector.base-url=http://127.0.0.1:18081 --adapter.connector.response-timeout=12s
+```
+
+**Terminal 4 · `payment-store`**
+
+```powershell
+java -jar .\payment-store\target\payment-store.jar --server.port=18083 `
+    '--spring.datasource.url=jdbc:h2:file:./transfer-executor/target/demo/manual/payment-store'
+```
+
+**Terminal 5 · `transfer-executor`**
+
+```powershell
+java -jar .\transfer-executor\target\transfer-executor.jar --server.port=18084 `
+    --executor.payment-store.base-url=http://127.0.0.1:18083 `
+    --executor.core-adapter.base-url=http://127.0.0.1:18082 --executor.core-adapter.response-timeout=16s
+```
+
+**Terminal 6 · Alta, consumo del cupo, ejecución y consulta**
+
+```powershell
+$paymentId = [guid]::NewGuid().ToString()
+$cid = "demo-cupo-$paymentId"
+$payment = "http://127.0.0.1:18083/internal/v1/payments/$paymentId"
+$execution = "http://127.0.0.1:18084/internal/v1/payments/$paymentId/executions"
+
+curl.exe --silent --show-error --include --write-out '\n' --request PUT "$payment" `
+    --header "X-Correlation-Id: $cid" --header 'Content-Type: application/json' `
+    --data-binary '@.\transfer-executor\manual-tests\payment-store\alta-orden.json'
+curl.exe --silent --show-error --include --write-out '\n' --retry 0 --max-time 20 --get 'http://127.0.0.1:18082/internal/v1/transfers' `
+    --header "X-Correlation-Id: ${cid}-consulta" --data-urlencode 'sourceAccount=00001234' --data-urlencode 'date=2026-12-13'
+curl.exe --silent --show-error --include --write-out '\n' --retry 0 --max-time 45 --request POST "$execution" `
+    --header "X-Correlation-Id: $cid"
+curl.exe --silent --show-error --include --write-out '\n' --request GET "$payment" --header "X-Correlation-Id: $cid"
+```
+
+**Verificación**
+
+- El PUT devuelve `201 APPROVED`. El GET al adaptador devuelve `200` con `transfers: []` y consume el cupo.
+- El POST devuelve `429 CORE_TPS_QUOTA_EXCEEDED` con `outcome=NOT_SENT`. El GET de la orden devuelve `200` y `DEFERRED`, versión `3`. En ambas respuestas, `retryAt` corresponde a `2026-12-13T10:15:01-05:00`.
+- En la terminal 1 aparece una invocación a `WS_ConsultaTransferencia` y quedan registradas cero invocaciones a `WS_Transferencia`.
+
+#### 4. Timeout ambiguo
+
+El mock registra el débito y demora su respuesta 15 segundos. El conector agota su espera a los 8 segundos y el ejecutor registra un resultado incierto. Mantén la misma instancia del mock hasta verificar la consulta final.
+
+**Terminal 1 · `core-mock`**
+
+```powershell
+java -jar .\core-mock\target\core-mock.jar --port=11080 --scenario=AMBIGUOUS_TIMEOUT `
+    --delay-ms=15000 --fixed-instant=2026-12-13T15:15:00Z
+```
+
+**Terminal 2 · `core-connector`**
+
+```powershell
+java -jar .\core-connector\target\core-connector.jar `
+    --server.port=18081 --spring.profiles.active=local `
+    --connector.demo.fixed-instant=2026-12-13T15:15:00Z `
+    --connector.quota.requests-per-second=10 `
+    --connector.core.base-url=http://127.0.0.1:11080 --connector.core.response-timeout=8s
+```
+
+**Terminal 3 · `core-adapter`**
+
+```powershell
+java -jar .\core-adapter\target\core-adapter.jar --server.port=18082 `
+    --adapter.connector.base-url=http://127.0.0.1:18081 --adapter.connector.response-timeout=12s
+```
+
+**Terminal 4 · `payment-store`**
+
+```powershell
+java -jar .\payment-store\target\payment-store.jar --server.port=18083 `
+    '--spring.datasource.url=jdbc:h2:file:./transfer-executor/target/demo/manual/payment-store'
+```
+
+**Terminal 5 · `transfer-executor`**
+
+```powershell
+java -jar .\transfer-executor\target\transfer-executor.jar --server.port=18084 `
+    --executor.payment-store.base-url=http://127.0.0.1:18083 `
+    --executor.core-adapter.base-url=http://127.0.0.1:18082 --executor.core-adapter.response-timeout=16s
+```
+
+**Terminal 6 · Alta, ejecución, repetición y consulta del débito**
+
+```powershell
+$paymentId = [guid]::NewGuid().ToString()
+$cid = "demo-timeout-$paymentId"
+$payment = "http://127.0.0.1:18083/internal/v1/payments/$paymentId"
+$execution = "http://127.0.0.1:18084/internal/v1/payments/$paymentId/executions"
+
+curl.exe --silent --show-error --include --write-out '\n' --request PUT "$payment" `
+    --header "X-Correlation-Id: $cid" --header 'Content-Type: application/json' `
+    --data-binary '@.\transfer-executor\manual-tests\payment-store\alta-orden.json'
+curl.exe --silent --show-error --include --write-out '\n' --retry 0 --max-time 45 --request POST "$execution" `
+    --header "X-Correlation-Id: $cid"
+curl.exe --silent --show-error --include --write-out '\n' --request GET "$payment" --header "X-Correlation-Id: $cid"
+curl.exe --silent --show-error --include --write-out '\n' --retry 0 --max-time 45 --request POST "$execution" `
+    --header "X-Correlation-Id: ${cid}-repetido"
+curl.exe --silent --show-error --include --write-out '\n' --request GET "$payment" --header "X-Correlation-Id: ${cid}-repetido"
+curl.exe --silent --show-error --include --write-out '\n' --retry 0 --max-time 20 --get 'http://127.0.0.1:18082/internal/v1/transfers' `
+    --header "X-Correlation-Id: ${cid}-consulta" --data-urlencode 'sourceAccount=00001234' --data-urlencode 'date=2026-12-13'
+```
+
+**Verificación**
+
+- El PUT devuelve `201 APPROVED`. El primer POST devuelve `504 CORE_RESPONSE_TIMEOUT`, `outcome=UNKNOWN`, `paymentStatus=PENDING_RECONCILIATION`, `paymentId` y `attemptId`.
+- El primer GET devuelve `200` con la orden `PENDING_RECONCILIATION`, versión `3`, y el mismo intento cerrado con `possibleSendAt`.
+- El segundo POST devuelve `409 PAYMENT_NOT_RESERVABLE`. El GET siguiente conserva el estado, el `attemptId` y la versión.
+- El GET final al adaptador devuelve `200` con un solo débito, de referencia `CORE-000001`. En la terminal 1 aparece una sola línea con `operacion=WS_Transferencia`, `contador=1` y la correlación del primer POST.
 
 ## Resultados verificados en Windows
 

@@ -61,9 +61,13 @@ class CoreContractTest {
     static Stream<Arguments> contractsAndExamples() {
         return Stream.of(
                 Arguments.of(CoreOperation.TRANSFER, "WS_Transferencia.wsdl", List.of(
-                        "transferencia-request.xml", "transferencia-00-response.xml", "transferencia-99-response.xml")),
+                        "WS_Transferencia/transferencia_req.xml",
+                        "WS_Transferencia/transferencia_00_res.xml",
+                        "WS_Transferencia/transferencia_99_res.xml")),
                 Arguments.of(CoreOperation.QUERY, "WS_ConsultaTransferencia.wsdl", List.of(
-                        "consulta-request.xml", "consulta-con-registro-response.xml", "consulta-vacia-response.xml"))
+                        "WS_ConsultaTransferencia/consulta_req.xml",
+                        "WS_ConsultaTransferencia/consulta_con_registro_res.xml",
+                        "WS_ConsultaTransferencia/consulta_vacia_res.xml"))
         );
     }
 }

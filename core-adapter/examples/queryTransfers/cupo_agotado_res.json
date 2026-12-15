@@ -1,0 +1,9 @@
+{
+  "type": "urn:bancointernacional:arquetipo:core-adapter:problem:core-tps-quota-exceeded",
+  "title": "Cupo B2B agotado",
+  "status": 429,
+  "detail": "El conector rechazó la consulta antes de enviarla al core.",
+  "reasonCode": "CORE_TPS_QUOTA_EXCEEDED",
+  "correlationId": "demo-consulta-001",
+  "retryAt": "2026-12-13T10:15:01-05:00"
+}

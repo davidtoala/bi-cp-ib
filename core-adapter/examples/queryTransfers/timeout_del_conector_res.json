@@ -1,0 +1,8 @@
+{
+  "type": "urn:bancointernacional:arquetipo:core-adapter:problem:connector-response-timeout",
+  "title": "Tiempo de respuesta del conector agotado",
+  "status": 504,
+  "detail": "El adaptador agotó su espera de respuesta del conector durante la consulta.",
+  "reasonCode": "CONNECTOR_RESPONSE_TIMEOUT",
+  "correlationId": "demo-consulta-001"
+}

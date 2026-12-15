@@ -45,7 +45,9 @@ core-connector/
 ├── src/main/resources/
 ├── src/test/java/
 ├── src/test/resources/
-├── examples/soap/
+├── examples/
+│   ├── WS_Transferencia/
+│   └── WS_ConsultaTransferencia/
 └── README.md
 ```
 
@@ -96,12 +98,12 @@ Recibe una solicitud SOAP de transferencia, aplica las políticas de admisión y
 
 | Escenario | Tipo | Descripción | Datos de entrada | Comportamiento y validaciones | Datos de salida |
 |---|---|---|---|---|---|
-| T01 · Ejecución confirmada | Positivo | Reenvío normal en horario habilitado. | `transferencia-request.xml`, `SOAPAction` de transferencia, cuenta `00001234`, importe `125.50`, `core-mock` en `SUCCESS`. | Valida la operación, obtiene cupo y usa el pool monetario con un envío. | HTTP `200`, `transferencia-00-response.xml` como ejemplo, con `00` y `referenciaCore`. |
-| T02 · Error general del core | Negativo | El core devuelve código general `99`. | Misma solicitud, horario habilitado, cupo disponible y `core-mock` en `GENERAL_ERROR`. | Reenvía una sola vez y conserva la respuesta recibida. | HTTP `200`, `transferencia-99-response.xml`, sin referencia. La evidencia es insuficiente para confirmar no ejecución. |
+| T01 · Ejecución confirmada | Positivo | Reenvío normal en horario habilitado. | `transferencia_req.xml`, `SOAPAction` de transferencia, cuenta `00001234`, importe `125.50`, `core-mock` en `SUCCESS`. | Valida la operación, obtiene cupo y usa el pool monetario con un envío. | HTTP `200`, `transferencia_00_res.xml` como ejemplo, con `00` y `referenciaCore`. |
+| T02 · Error general del core | Negativo | El core devuelve código general `99`. | Misma solicitud, horario habilitado, cupo disponible y `core-mock` en `GENERAL_ERROR`. | Reenvía una sola vez y conserva la respuesta recibida. | HTTP `200`, `transferencia_99_res.xml`, sin referencia. La evidencia es insuficiente para confirmar no ejecución. |
 | T03 · Ventana nocturna | Negativo | Transferencia a las 23:30 locales. | Solicitud de T01 a `2026-12-12T23:30:00-05:00`. | Evalúa la ventana antes del cupo. Cero invocaciones de transferencia al core. | HTTP `500`, `CORE_NIGHT_WINDOW.soap.xml`, `NOT_SENT`, `retryAt=2026-12-13T01:30:00-05:00`. |
-| T04 · Cupo agotado por el otro flujo | Negativo | Una consulta consumió el único cupo del segundo. | Solicitud de T01 a `2026-12-13T10:15:00-05:00`, límite `1`, después de admitir `consulta-request.xml` en el mismo instante. | El pool monetario dispone de conexión, pero la admisión B2B está agotada. Cero envíos de esa transferencia. | HTTP `500`, `CORE_TPS_QUOTA_EXCEEDED.soap.xml`, `NOT_SENT`, `retryAt=2026-12-13T10:15:01-05:00`. |
-| T05 · Timeout con ejecución incierta | Negativo | Se pierde la respuesta de una transferencia que pudo ejecutarse. | Solicitud de T01, `core-mock` en `AMBIGUOUS_TIMEOUT`, demora de 15 s y espera de respuesta de 8 s. | Realiza una invocación, vence la espera y termina el reenvío. Una consulta posterior en la misma instancia recupera el débito simulado. | HTTP `500`, `timeout-response.xml`, `CORE_RESPONSE_TIMEOUT`, `UNKNOWN`, sin `retryAt`. El conteo de `WS_Transferencia` queda en uno. |
-| T06 · Fallo de transporte sin evidencia concluyente | Negativo | La dependencia no entrega una respuesta HTTP utilizable. | Solicitud de T01 en horario habilitado y doble de transporte que devuelve un fallo de E/S, o simulador detenido en la prueba manual. | La aplicación invoca el puerto de transporte una vez. Sin evidencia de despacho, conserva la clasificación conservadora. | HTTP `500`, `transport-error-response.xml`, `CORE_TRANSPORT_ERROR`, `UNKNOWN`, sin `retryAt`. |
+| T04 · Cupo agotado por el otro flujo | Negativo | Una consulta consumió el único cupo del segundo. | Solicitud de T01 a `2026-12-13T10:15:00-05:00`, límite `1`, después de admitir `consulta_req.xml` en el mismo instante. | El pool monetario dispone de conexión, pero la admisión B2B está agotada. Cero envíos de esa transferencia. | HTTP `500`, `CORE_TPS_QUOTA_EXCEEDED.soap.xml`, `NOT_SENT`, `retryAt=2026-12-13T10:15:01-05:00`. |
+| T05 · Timeout con ejecución incierta | Negativo | Se pierde la respuesta de una transferencia que pudo ejecutarse. | Solicitud de T01, `core-mock` en `AMBIGUOUS_TIMEOUT`, demora de 15 s y espera de respuesta de 8 s. | Realiza una invocación, vence la espera y termina el reenvío. Una consulta posterior en la misma instancia recupera el débito simulado. | HTTP `500`, `timeout_del_core_res.xml`, `CORE_RESPONSE_TIMEOUT`, `UNKNOWN`, sin `retryAt`. El conteo de `WS_Transferencia` queda en uno. |
+| T06 · Fallo de transporte sin evidencia concluyente | Negativo | La dependencia no entrega una respuesta HTTP utilizable. | Solicitud de T01 en horario habilitado y doble de transporte que devuelve un fallo de E/S, o simulador detenido en la prueba manual. | La aplicación invoca el puerto de transporte una vez. Sin evidencia de despacho, conserva la clasificación conservadora. | HTTP `500`, `error_de_transporte_res.xml`, `CORE_TRANSPORT_ERROR`, `UNKNOWN`, sin `retryAt`. |
 
 ### CU02 · Reenviar una consulta de transferencias
 
@@ -109,10 +111,10 @@ Recibe la cuenta de origen y la fecha. Aplica el cupo, reenvía por el pool de c
 
 | Escenario | Tipo | Descripción | Datos de entrada | Comportamiento y validaciones | Datos de salida |
 |---|---|---|---|---|---|
-| C01 · Consulta con evidencia durante la ventana nocturna | Positivo | Busca un débito asociado a la cuenta de origen y a la fecha. | `consulta-request.xml`, acción de consulta, cuenta `00001234`, fecha `2026-12-13`. Genera antes un débito T01 para esos datos. | Obtiene cupo para consultar durante la ventana, reenvía una vez y devuelve la evidencia completa. | HTTP `200`, `consulta-con-registro-response.xml` como ejemplo. Conserva el cuerpo y la referencia asignada por el simulador. |
-| C02 · Consulta sin coincidencias | Positivo | El core devuelve una lista vacía. | Solicitud de C01 con `core-mock` recién iniciado, sin débitos. | Reenvía el filtro recibido y la respuesta sin transformación. | HTTP `200`, `consulta-vacia-response.xml`. |
+| C01 · Consulta con evidencia durante la ventana nocturna | Positivo | Busca un débito asociado a la cuenta de origen y a la fecha. | `consulta_req.xml`, acción de consulta, cuenta `00001234`, fecha `2026-12-13`. Genera antes un débito T01 para esos datos. | Obtiene cupo para consultar durante la ventana, reenvía una vez y devuelve la evidencia completa. | HTTP `200`, `consulta_con_registro_res.xml` como ejemplo. Conserva el cuerpo y la referencia asignada por el simulador. |
+| C02 · Consulta sin coincidencias | Positivo | El core devuelve una lista vacía. | Solicitud de C01 con `core-mock` recién iniciado, sin débitos. | Reenvía el filtro recibido y la respuesta sin transformación. | HTTP `200`, `consulta_vacia_res.xml`. |
 | C03 · Consulta rechazada por cupo | Negativo | El cupo se agotó antes del segundo envío de consulta. | Misma solicitud dos veces, límite `1` y reloj en `2026-12-13T10:15:00-05:00`. | Admite la primera. Rechaza la segunda antes de invocar al transporte. | Primera HTTP `200`. Segunda HTTP `500`, `CORE_TPS_QUOTA_EXCEEDED.soap.xml`, `NOT_SENT`, `retryAt=2026-12-13T10:15:01-05:00`. Cero envíos de la solicitud rechazada. |
-| C04 · Fault original del core | Negativo | El core simula un error al consultar. | Solicitud de C01, `core-mock` con `--query-error=true` y cupo disponible. | Reenvía la consulta una vez. Conserva el Fault SOAP y su HTTP `500`. | HTTP `500`, cuerpo original de `core-mock`, con `faultcode` SOAP `Server`. Usa `consulta-core-fault.xml` como ejemplo ilustrativo. |
+| C04 · Fault original del core | Negativo | El core simula un error al consultar. | Solicitud de C01, `core-mock` con `--query-error=true` y cupo disponible. | Reenvía la consulta una vez. Conserva el Fault SOAP y su HTTP `500`. | HTTP `500`, cuerpo original de `core-mock`, con `faultcode` SOAP `Server`. Usa `fault_del_core_res.xml` como ejemplo ilustrativo. |
 
 ### CU03 · Rechazar una entrada incompatible
 
@@ -120,8 +122,8 @@ Valida los controles comunes de entrada del conector antes de aplicar las polít
 
 | Escenario | Tipo | Descripción | Datos de entrada | Comportamiento y validaciones | Datos de salida |
 |---|---|---|---|---|---|
-| E01 · Selector SOAP inconsistente | Negativo | Una transferencia intenta ingresar por la ruta de consulta. | Ruta y `SOAPAction` de consulta, con el cuerpo de `transferencia-request.xml`. | El nombre calificado del `Body` no corresponde a la ruta. Rechaza antes de usar cupo o invocar al core. | HTTP `500`, `invalid-soap-operation-response.xml`, `Client`, `INVALID_SOAP_OPERATION`, `NOT_SENT`. |
-| E02 · Entrada HTTP o XML inválida | Negativo | La petición falla antes de identificar la operación. | Ruta `/soap/Inexistente`, `GET` en una ruta habilitada, `Content-Type: application/json` con `{}`, o XML truncado en `xml-truncado-request.xml`. Usa una variante por solicitud. | Valida ruta, método, tipo de contenido y sintaxis en el orden definido. Cero envíos al core por cada variante. | HTTP `404`, `405` con `Allow: POST`, `415` o `400`, respectivamente. Cuerpo vacío. |
+| E01 · Selector SOAP inconsistente | Negativo | Una transferencia intenta ingresar por la ruta de consulta. | Ruta y `SOAPAction` de consulta, con el cuerpo de `transferencia_req.xml`. | El nombre calificado del `Body` no corresponde a la ruta. Rechaza antes de usar cupo o invocar al core. | HTTP `500`, `selector_incompatible_res.xml`, `Client`, `INVALID_SOAP_OPERATION`, `NOT_SENT`. |
+| E02 · Entrada HTTP o XML inválida | Negativo | La petición falla antes de identificar la operación. | Ruta `/soap/Inexistente`, `GET` en una ruta habilitada, `Content-Type: application/json` con `{}`, o XML truncado en `xml_truncado_req.xml`. Usa una variante por solicitud. | Valida ruta, método, tipo de contenido y sintaxis en el orden definido. Cero envíos al core por cada variante. | HTTP `404`, `405` con `Allow: POST`, `415` o `400`, respectivamente. Cuerpo vacío. |
 
 ## 4. Requerimientos no funcionales
 
@@ -147,7 +149,7 @@ Implementa estos **7 casos unitarios** con JUnit Jupiter. Usa dobles donde se in
 | `admiteTransferenciaALas0130` | Límite de reapertura. | Reloj a `2026-12-13T01:30:00-05:00`. | Evalúa transferencia. | Ventana abierta. |
 | `liberaCupoAlVencerUnSegundo` | Determinismo de `retryAt` en T04 y C03. | Límite `1`, reloj controlable, una admisión en `10:15:00-05:00`. | Solicita admisión a `10:15:00.999` y otra a `10:15:01.000` con la misma zona. | Primero rechaza con `retryAt=10:15:01-05:00` y luego admite al vencer la ventana. |
 | `respetaCupoB2bConSolicitudesConcurrentes` | Límite agregado concurrente. | Límite `2`, reloj fijo y cuatro solicitudes de ambos flujos coordinadas con una barrera. | Solicita las cuatro admisiones concurrentes con plazo acotado. | Exactamente dos admisiones y dos rechazos. |
-| `rechazaOperacionEnElBodyDistintaDeLaRuta` | Evita tratar un débito como consulta, E01. | Ruta y acción de consulta y `transferencia-request.xml`. | Valida la identidad SOAP de la operación. | Devuelve error `INVALID_SOAP_OPERATION` antes de admisión. |
+| `rechazaOperacionEnElBodyDistintaDeLaRuta` | Evita tratar un débito como consulta, E01. | Ruta y acción de consulta y `transferencia_req.xml`. | Valida la identidad SOAP de la operación. | Devuelve error `INVALID_SOAP_OPERATION` antes de admisión. |
 | `conservaUnknownAnteUnFalloDeTransporteSinCerteza` | Clasificación de T06. | Transferencia admitida y puerto que falla por E/S sin evidencia. | Ejecuta el caso de uso una vez. | `CORE_TRANSPORT_ERROR`, `UNKNOWN`, sin `retryAt`. Una llamada al puerto. |
 
 ## 6. Pruebas de integración automáticas con mocks en memoria
@@ -156,21 +158,21 @@ Implementa estos **5 casos de integración** como `*IT`. Integra en el mismo pro
 
 | Nombre | Descripción | Arrange | Mock que implementa | Act | Assert |
 |---|---|---|---|---|---|
-| `reenviaTransferenciaYConservaBytesYCorrelacionIT` | T01 de entrada a salida. | Hora habilitada, cupo disponible, XML de T01 y `X-Correlation-Id=demo-transferencia-001`. | Captura ruta, bytes y cabeceras. Devuelve `200`, tipo SOAP y `transferencia-00-response.xml`. | Ejecuta el `POST` SOAP con `MockMvc`. | Un envío monetario. Solicitud y respuesta byte a byte. Acción, tipo de contenido y correlación conservados en los tramos aplicables. |
+| `reenviaTransferenciaYConservaBytesYCorrelacionIT` | T01 de entrada a salida. | Hora habilitada, cupo disponible, XML de T01 y `X-Correlation-Id=demo-transferencia-001`. | Captura ruta, bytes y cabeceras. Devuelve `200`, tipo SOAP y `transferencia_00_res.xml`. | Ejecuta el `POST` SOAP con `MockMvc`. | Un envío monetario. Solicitud y respuesta byte a byte. Acción, tipo de contenido y correlación conservados en los tramos aplicables. |
 | `bloqueaPorVentanaSinEnviarAlCoreIT` | T03 con Fault acordado. | Reloj a `2026-12-12T23:30:00-05:00` y XML de T01. | Puerto espía que registra interacciones. | Envía la transferencia por la entrada SOAP. | HTTP `500`, QName y campos de `CORE_NIGHT_WINDOW.soap.xml`, correlación y **cero llamadas al puerto**. |
-| `comparteElCupoYRechazaSinUnSegundoEnvioIT` | T04 con cupo consumido por una consulta. | Hora `2026-12-13T10:15:00-05:00`, cupo `1` y XML de consulta y transferencia. | Devuelve `consulta-vacia-response.xml` para la primera invocación y registra llamadas por operación. | Invoca la consulta y luego la transferencia al mismo instante. | Consulta HTTP `200`. Transferencia HTTP `500` con campos de `CORE_TPS_QUOTA_EXCEEDED.soap.xml`. Una consulta y **cero transferencias** en el puerto. |
+| `comparteElCupoYRechazaSinUnSegundoEnvioIT` | T04 con cupo consumido por una consulta. | Hora `2026-12-13T10:15:00-05:00`, cupo `1` y XML de consulta y transferencia. | Devuelve `consulta_vacia_res.xml` para la primera invocación y registra llamadas por operación. | Invoca la consulta y luego la transferencia al mismo instante. | Consulta HTTP `200`. Transferencia HTTP `500` con campos de `CORE_TPS_QUOTA_EXCEEDED.soap.xml`. Una consulta y **cero transferencias** en el puerto. |
 | `devuelveUnknownTrasTimeoutSinReenvioIT` | T05 con pérdida de respuesta de un envío posible. | Hora habilitada, espera de respuesta de 8 s, XML de T01 y cupo disponible. | Registra el intento de transferencia y devuelve una excepción de timeout de respuesta sin esperar. | Envía la transferencia una sola vez. | HTTP `500`, `CORE_RESPONSE_TIMEOUT`, `UNKNOWN`, sin `retryAt`, misma correlación y **exactamente una invocación monetaria**. |
-| `permiteConsultaNocturnaYConservaFaultDelCoreIT` | C01 en admisión y C04 para el reenvío del Fault. | Hora en ventana nocturna y cupo disponible. Usa el XML de consulta con la cabecera de correlación ausente. | Captura la llamada de consulta y devuelve HTTP `500` con `consulta-core-fault.xml`. | Invoca `WS_ConsultaTransferencia` desde `MockMvc`. | Un envío por la ruta de consulta. HTTP `500` y bytes originales del core. El identificador generado coincide en envío y respuesta. |
+| `permiteConsultaNocturnaYConservaFaultDelCoreIT` | C01 en admisión y C04 para el reenvío del Fault. | Hora en ventana nocturna y cupo disponible. Usa el XML de consulta con la cabecera de correlación ausente. | Captura la llamada de consulta y devuelve HTTP `500` con `fault_del_core_res.xml`. | Invoca `WS_ConsultaTransferencia` desde `MockMvc`. | Un envío por la ruta de consulta. HTTP `500` y bytes originales del core. El identificador generado coincide en envío y respuesta. |
 
 Estas pruebas cubren el comportamiento del conector dentro del proceso y las interacciones con el doble. Usa las pruebas manuales para observar el timeout de 8 s y el conteo de solicitudes con HTTP real entre `core-connector` y `core-mock`.
 
 ## 7. Archivos XML y README para Windows
 
-Detalla en `README.md` la arquitectura, contratos, casos de uso y resultados, requerimientos no funcionales, las dos tablas de pruebas y las instrucciones de PowerShell. Guarda los XML manuales en `examples/soap/` y habilita la lectura de la misma copia en los tests que la usen. Mantén los dos WSDL y los dos Fault adjuntos en `contracts/`. Usa `src/test/resources/` para datos exclusivos de prueba. Valida los ejemplos de solicitud y respuesta de negocio contra el XSD incluido en el WSDL correspondiente.
+Detalla en `README.md` la arquitectura, contratos, casos de uso y resultados, requerimientos no funcionales, las dos tablas de pruebas y las instrucciones de PowerShell. Guarda los XML manuales en `examples/WS_Transferencia/` o `examples/WS_ConsultaTransferencia/` según la operación y habilita la lectura de la misma copia en los tests que la usen. Mantén los dos WSDL y los dos Fault adjuntos en `contracts/`. Usa `src/test/resources/` para datos exclusivos de prueba. Valida los ejemplos de solicitud y respuesta de negocio contra el XSD incluido en el WSDL correspondiente.
 
 ### XML de ejemplo
 
-`transferencia-request.xml`
+`transferencia_req.xml`
 
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
@@ -188,7 +190,7 @@ Detalla en `README.md` la arquitectura, contratos, casos de uso y resultados, re
 </s:Envelope>
 ```
 
-`transferencia-00-response.xml`
+`transferencia_00_res.xml`
 
 ```xml
 <s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"
@@ -202,7 +204,7 @@ Detalla en `README.md` la arquitectura, contratos, casos de uso y resultados, re
 </s:Envelope>
 ```
 
-`transferencia-99-response.xml`
+`transferencia_99_res.xml`
 
 ```xml
 <s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"
@@ -215,7 +217,7 @@ Detalla en `README.md` la arquitectura, contratos, casos de uso y resultados, re
 </s:Envelope>
 ```
 
-`consulta-request.xml`
+`consulta_req.xml`
 
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
@@ -230,7 +232,7 @@ Detalla en `README.md` la arquitectura, contratos, casos de uso y resultados, re
 </s:Envelope>
 ```
 
-`consulta-con-registro-response.xml`
+`consulta_con_registro_res.xml`
 
 ```xml
 <s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"
@@ -253,7 +255,7 @@ Detalla en `README.md` la arquitectura, contratos, casos de uso y resultados, re
 </s:Envelope>
 ```
 
-`consulta-vacia-response.xml`
+`consulta_vacia_res.xml`
 
 ```xml
 <s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"
@@ -266,7 +268,7 @@ Detalla en `README.md` la arquitectura, contratos, casos de uso y resultados, re
 </s:Envelope>
 ```
 
-`timeout-response.xml`
+`timeout_del_core_res.xml`
 
 ```xml
 <s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"
@@ -286,9 +288,9 @@ Detalla en `README.md` la arquitectura, contratos, casos de uso y resultados, re
 </s:Envelope>
 ```
 
-Crea `transport-error-response.xml` con la estructura de `timeout-response.xml`, `faultcode=s:Server`, `code=CORE_TRANSPORT_ERROR`, `dispatchStatus=UNKNOWN` y `faultstring` que indique que el core no entregó una respuesta HTTP. Crea `invalid-soap-operation-response.xml` con la misma estructura, `faultcode=s:Client`, `code=INVALID_SOAP_OPERATION`, `dispatchStatus=NOT_SENT` y `faultstring` que indique que la operación SOAP no coincide con la ruta o acción. Omite `retryAt` en ambos. Para E02 guarda el texto literal `<s:Envelope` en `xml-truncado-request.xml`. Esa entrada se usa como ejemplo de XML deliberadamente inválido.
+Crea `error_de_transporte_res.xml` con la estructura de `timeout_del_core_res.xml`, `faultcode=s:Server`, `code=CORE_TRANSPORT_ERROR`, `dispatchStatus=UNKNOWN` y `faultstring` que indique que el core no entregó una respuesta HTTP. Crea `selector_incompatible_res.xml` con la misma estructura, `faultcode=s:Client`, `code=INVALID_SOAP_OPERATION`, `dispatchStatus=NOT_SENT` y `faultstring` que indique que la operación SOAP no coincide con la ruta o acción. Omite `retryAt` en ambos. Para E02 guarda el texto literal `<s:Envelope` en `xml_truncado_req.xml`. Esa entrada se usa como ejemplo de XML deliberadamente inválido.
 
-`consulta-core-fault.xml` es un ejemplo de respuesta SOAP de origen para C04. En la ejecución real, conserva los bytes que devuelva `core-mock`.
+`fault_del_core_res.xml` es un ejemplo de respuesta SOAP de origen para C04. En la ejecución real, conserva los bytes que devuelva `core-mock`.
 
 ```xml
 <s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/">
@@ -343,7 +345,7 @@ java -jar .\target\core-connector.jar
 
 ### Preparación de las pruebas manuales
 
-1. En la primera terminal, desde la raíz del módulo de `core-mock`, arranca una instancia nueva. Usa el instante fijo para que `consulta-request.xml` coincida con la fecha del débito simulado. Para T02, T05 y C04 reemplaza los parámetros del simulador según el caso.
+1. En la primera terminal, desde la raíz del módulo de `core-mock`, arranca una instancia nueva. Usa el instante fijo para que `consulta_req.xml` coincida con la fecha del débito simulado. Para T02, T05 y C04 reemplaza los parámetros del simulador según el caso.
 
    ```powershell
    java -jar .\target\core-mock.jar --port=1080 --scenario=SUCCESS --fixed-instant=2026-12-13T15:15:00Z
@@ -363,8 +365,8 @@ java -jar .\target\core-connector.jar
    $rutaC = '/soap/WS_ConsultaTransferencia'
    $accionT = 'urn:bancointernacional:arquetipo:core:transferencia:v1:WS_Transferencia'
    $accionC = 'urn:bancointernacional:arquetipo:core:consulta-transferencia:v1:WS_ConsultaTransferencia'
-   $xmlT = '.\examples\soap\transferencia-request.xml'
-   $xmlC = '.\examples\soap\consulta-request.xml'
+   $xmlT = '.\examples\WS_Transferencia\transferencia_req.xml'
+   $xmlC = '.\examples\WS_ConsultaTransferencia\consulta_req.xml'
 
    function Invoke-ConnectorSoap {
        param([string]$Ruta, [string]$Accion, [string]$Archivo, [string]$Id)
@@ -451,7 +453,7 @@ Invoke-ConnectorSoap $rutaC $accionC $xmlT 'demo-e01'
 Invoke-ConnectorSoap '/soap/Inexistente' $accionT $xmlT 'demo-e02-ruta'
 curl.exe --include --max-time 12 --request GET "$base$rutaT" --header 'X-Correlation-Id: demo-e02-metodo'
 curl.exe --include --max-time 12 --request POST "$base$rutaT" --header 'Content-Type: application/json' --header 'X-Correlation-Id: demo-e02-tipo' --data-binary '{}'
-Invoke-ConnectorSoap $rutaT $accionT '.\examples\soap\xml-truncado-request.xml' 'demo-e02-xml'
+Invoke-ConnectorSoap $rutaT $accionT '.\examples\WS_Transferencia\xml_truncado_req.xml' 'demo-e02-xml'
 ```
 
 ## 8. Entrega y criterios de aceptación

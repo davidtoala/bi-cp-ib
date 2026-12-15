@@ -1,0 +1,10 @@
+{
+  "type": "urn:bancointernacional:arquetipo:core-adapter:problem:core-general-error",
+  "title": "Error general del core",
+  "status": 500,
+  "detail": "El core informó un error general y el resultado del débito sigue incierto.",
+  "reasonCode": "CORE_GENERAL_ERROR",
+  "correlationId": "demo-transferencia-001",
+  "outcome": "UNKNOWN",
+  "coreCode": "99"
+}

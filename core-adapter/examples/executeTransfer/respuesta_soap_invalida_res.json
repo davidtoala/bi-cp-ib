@@ -1,0 +1,9 @@
+{
+  "type": "urn:bancointernacional:arquetipo:core-adapter:problem:invalid-soap-response",
+  "title": "Respuesta SOAP inválida",
+  "status": 502,
+  "detail": "La respuesta recibida incumple el contrato SOAP de ejecución.",
+  "reasonCode": "INVALID_SOAP_RESPONSE",
+  "correlationId": "demo-transferencia-001",
+  "outcome": "UNKNOWN"
+}

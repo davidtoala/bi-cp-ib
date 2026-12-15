@@ -26,8 +26,11 @@ transfer-executor/
 │   └── configuration/
 ├── src/main/resources/application.yml
 ├── src/test/java/
-├── examples/requests/
-├── examples/responses/
+├── src/test/resources/fixtures/payment-store/
+├── examples/
+│   ├── README.md
+│   └── executePayment/
+├── manual-tests/payment-store/alta-orden.json
 └── README.md
 ```
 
@@ -104,7 +107,7 @@ Inicia desde una reserva confirmada y una marca creada. Usa los datos del intent
 
 ### Datos de ejemplo
 
-Crea `examples/requests/alta-orden.json` para las pruebas manuales, compatible con el alta de `payment-store`. Genera un UUID de orden por escenario. En los ejemplos del README, toma el `attemptId` de la reserva o del resultado, según el paso.
+Crea `manual-tests/payment-store/alta-orden.json` para las pruebas manuales, compatible con el alta de `payment-store`. Genera un UUID de orden por escenario. En los ejemplos del README, toma el `attemptId` de la reserva o del resultado, según el paso.
 
 ```json
 {
@@ -126,7 +129,7 @@ Usa como cuerpos de ejemplo para el puerto de registro de resultado los siguient
 | Timeout | `{"outcome":"UNKNOWN","reasonCode":"CORE_RESPONSE_TIMEOUT"}` |
 | Código `99` | `{"outcome":"UNKNOWN","reasonCode":"CORE_GENERAL_ERROR","coreCode":"99"}` |
 
-Genera los JSON completos de `examples/responses/` a partir de los ejemplos del OpenAPI. Incluye confirmación, orden no reservable, marca existente, diferimiento, timeout y cierre sin confirmar. Usa cuentas y referencias sintéticas. Para los ejemplos compartidos por prueba y README, conserva una copia y carga esa copia en el test. Reserva `src/test/resources/` para fixtures exclusivos de las pruebas automáticas.
+Guarda los cuerpos de respuesta del ejecutor en `examples/executePayment/` con el nombre `<escenario>_res.json`. Incluye confirmación, orden no reservable, marca existente, diferimiento, timeout y cierre sin confirmar. Usa cuentas y referencias sintéticas e incluye `instance` cuando el error se asocia a un `paymentId`. Documenta el POST sin cuerpo con `curl` en `examples/README.md`. Las pruebas de integración leen las mismas respuestas. Los cuerpos de cierre usados solo por las pruebas de aplicación se guardan en `src/test/resources/fixtures/payment-store/`.
 
 ## 4. Requerimientos no funcionales
 
@@ -218,7 +221,7 @@ $paymentId = [guid]::NewGuid().ToString()
 $cid = "demo-exec-$paymentId"
 $payment = "$storeApi/$paymentId"
 $execution = "$executorApi/$paymentId/executions"
-$body = (Resolve-Path '.\examples\requests\alta-orden.json').Path
+$body = (Resolve-Path '.\manual-tests\payment-store\alta-orden.json').Path
 
 curl.exe --include --request PUT "$payment" --header "X-Correlation-Id: $cid" --header 'Content-Type: application/json' --data-binary "@$body"
 curl.exe --include --retry 0 --max-time 45 --request POST "$execution" --header "X-Correlation-Id: $cid"

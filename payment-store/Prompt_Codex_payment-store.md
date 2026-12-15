@@ -27,8 +27,12 @@ payment-store/
 │   ├── application.yml
 │   └── schema.sql
 ├── src/test/java/
-├── examples/requests/
-├── examples/responses/
+├── examples/
+│   ├── registerPayment/
+│   ├── getPayment/
+│   ├── reservePayment/
+│   ├── markPossibleDispatch/
+│   └── recordAttemptResult/
 └── README.md
 ```
 
@@ -60,9 +64,9 @@ Registra una orden con un `paymentId` estable asignado por el llamador. El prime
 
 | Escenario | Datos de entrada | Comportamiento y validaciones | Datos de salida |
 |---|---|---|---|
-| Registrar una orden nueva · Positivo | `PUT` con UUID nuevo, `X-Correlation-Id` y `alta-orden.json`. | Inserta la orden aprobada, con cuentas como texto y sin intento. | `201`, `Location`, estado `APPROVED`, versión `1`. |
+| Registrar una orden nueva · Positivo | `PUT` con UUID nuevo, `X-Correlation-Id` y `alta_orden_req.json`. | Inserta la orden aprobada, con cuentas como texto y sin intento. | `201`, `Location`, estado `APPROVED`, versión `1`. |
 | Repetir el alta · Positivo | Mismo UUID y mismos datos. Ejemplo de importe equivalente `"125.5"` frente a `"125.50"`. | Recupera la orden vigente y conserva su historial. | `200` con la orden existente. |
-| Reutilizar el ID con otro importe · Negativo | Mismo UUID y `alta-orden-conflicto.json` con importe `"126.50"`. | Detecta datos distintos y conserva la fila original. | `409 PAYMENT_DATA_CONFLICT`. |
+| Reutilizar el ID con otro importe · Negativo | Mismo UUID y `alta_orden_conflicto_req.json` con importe `"126.50"`. | Detecta datos distintos y conserva la fila original. | `409 PAYMENT_DATA_CONFLICT`. |
 | Registrar datos inválidos · Negativo | Importe `"0.00"`, otro campo inválido o UUID mal formado. | Rechaza en el límite HTTP y conserva la persistencia sin cambios. | `400 INVALID_REQUEST`. |
 
 ### CU02. Consultar la orden y su último intento
@@ -118,7 +122,7 @@ Para un cierre nuevo, exige el intento activo, una orden `PROCESSING` y la marca
 
 Usa `paymentId=9a682c35-52df-4ad5-93c8-54ce39230ec4` y `X-Correlation-Id: demo-e03-001` para el ejemplo base. Copia el `attemptId` devuelto por la reserva cuando reproduzcas el flujo.
 
-`examples/requests/alta-orden.json`
+`examples/registerPayment/alta_orden_req.json`
 
 ```json
 {
@@ -132,18 +136,18 @@ Usa `paymentId=9a682c35-52df-4ad5-93c8-54ce39230ec4` y `X-Correlation-Id: demo-e
 
 Usa el siguiente contenido por archivo de resultado. Para el caso de diferimiento manual, genera un `retryAt` verificable en el momento de ejecutar la prueba.
 
-| Archivo en `examples/requests/` | Cuerpo JSON |
+| Archivo en `examples/recordAttemptResult/` | Cuerpo JSON |
 |---|---|
-| `resultado-ejecutado.json` | `{"outcome":"EXECUTION_CONFIRMED","coreCode":"00","coreReference":"CORE-000001"}` |
-| `resultado-diferido-ventana.json` | `{"outcome":"NOT_SENT","reasonCode":"CORE_NIGHT_WINDOW","retryAt":"2026-12-14T01:30:00-05:00"}` |
-| `resultado-diferido-cupo.json` | `{"outcome":"NOT_SENT","reasonCode":"CORE_TPS_QUOTA_EXCEEDED","retryAt":"2026-12-13T10:15:01-05:00"}` |
-| `resultado-fallido.json` | `{"outcome":"NOT_SENT","reasonCode":"INVALID_SOAP_OPERATION"}` |
-| `resultado-timeout.json` | `{"outcome":"UNKNOWN","reasonCode":"CORE_RESPONSE_TIMEOUT"}` |
-| `resultado-codigo-99.json` | `{"outcome":"UNKNOWN","reasonCode":"CORE_GENERAL_ERROR","coreCode":"99"}` |
+| `cierre_ejecutado_req.json` | `{"outcome":"EXECUTION_CONFIRMED","coreCode":"00","coreReference":"CORE-000001"}` |
+| `cierre_diferido_ventana_req.json` | `{"outcome":"NOT_SENT","reasonCode":"CORE_NIGHT_WINDOW","retryAt":"2026-12-14T01:30:00-05:00"}` |
+| `cierre_diferido_cupo_req.json` | `{"outcome":"NOT_SENT","reasonCode":"CORE_TPS_QUOTA_EXCEEDED","retryAt":"2026-12-13T10:15:01-05:00"}` |
+| `cierre_fallido_req.json` | `{"outcome":"NOT_SENT","reasonCode":"INVALID_SOAP_OPERATION"}` |
+| `cierre_timeout_req.json` | `{"outcome":"UNKNOWN","reasonCode":"CORE_RESPONSE_TIMEOUT"}` |
+| `cierre_codigo_99_req.json` | `{"outcome":"UNKNOWN","reasonCode":"CORE_GENERAL_ERROR","coreCode":"99"}` |
 
-Completa `alta-orden-conflicto.json` con los mismos campos del alta y `amount="126.50"`. Crea los ejemplos de respuesta completa en `examples/responses/` a partir del OpenAPI, incluidos alta, reserva, marca, cierre, consulta pendiente y Problem Details. En particular, una orden nueva tiene versión `1`, su primera reserva versión `2` y su primer cierre versión `3`. Un reenvío del registro de resultado conserva esa versión. Reutiliza una copia del ejemplo manual cuando una prueba automática necesite el mismo JSON.
+Completa `alta_orden_conflicto_req.json` con los mismos campos del alta y `amount="126.50"`. Crea los ejemplos de respuesta completa en la carpeta de su operación dentro de `examples/` a partir del OpenAPI, incluidos alta, reserva, marca, cierre, consulta pendiente y Problem Details. En particular, una orden nueva tiene versión `1`, su primera reserva versión `2` y su primer cierre versión `3`. Un reenvío del registro de resultado conserva esa versión. Reutiliza una copia del ejemplo manual cuando una prueba automática necesite el mismo JSON.
 
-`examples/responses/orden-pendiente.json` ilustra el `200` de consulta tras registrar el timeout.
+`examples/getPayment/orden_pendiente_res.json` ilustra el `200` de consulta tras registrar el timeout.
 
 ```json
 {
@@ -172,7 +176,7 @@ Completa `alta-orden-conflicto.json` con los mismos campos del alta y `amount="1
 }
 ```
 
-`examples/responses/problema-no-reservable.json` ilustra el `409` al intentar otra reserva de esa orden.
+`examples/reservePayment/orden_no_reservable_res.json` ilustra el `409` al intentar otra reserva de esa orden.
 
 ```json
 {
@@ -236,7 +240,7 @@ Implementa como máximo **5 casos de integración efectivos**. Integra controlad
 
 ## 7. README, archivos de ejemplo y ejecución en Windows
 
-Entrega `README.md` en el módulo. Incluye arquitectura funcional y tecnológica, responsabilidades, los casos de uso y sus escenarios positivos y negativos, los requerimientos no funcionales y las tablas de pruebas. Incluye una tabla de configuración efectiva con puerto, dirección, URL H2, usuario local, modo de inicialización y ruta del archivo. Usa `examples/requests/` y `examples/responses/` para los JSON manuales y `src/test/resources/` para los datos exclusivos de las suites.
+Entrega `README.md` en el módulo. Incluye arquitectura funcional y tecnológica, responsabilidades, los casos de uso y sus escenarios positivos y negativos, los requerimientos no funcionales y las tablas de pruebas. Incluye una tabla de configuración efectiva con puerto, dirección, URL H2, usuario local, modo de inicialización y ruta del archivo. Guarda los JSON manuales en `examples/<operationId>/` con sufijos `_req.json` y `_res.json`. Usa `src/test/resources/` para los datos exclusivos de las suites.
 
 Configura Surefire para `*Test` y Failsafe para `*IT`. Define `skipUnitTests=false` por defecto y enlázalo al `skipTests` de Surefire solamente. Documenta estos comandos desde `payment-store/` con las versiones y el artefacto reales.
 
@@ -260,12 +264,12 @@ $paymentId = [guid]::NewGuid().ToString()
 $cid = 'demo-e03-001'
 $payment = "$api/$paymentId"
 
-curl.exe --include --request PUT "$payment" --header "X-Correlation-Id: $cid" --header 'Content-Type: application/json' --data-binary '@.\examples\requests\alta-orden.json'
+curl.exe --include --request PUT "$payment" --header "X-Correlation-Id: $cid" --header 'Content-Type: application/json' --data-binary '@.\examples\registerPayment\alta_orden_req.json'
 curl.exe --include --request POST "$payment/attempts" --header "X-Correlation-Id: $cid"
 $attemptId = Read-Host 'attemptId devuelto en lastAttempt'
 $attempt = "$payment/attempts/$attemptId"
 curl.exe --include --request PUT "$attempt/dispatch-marker" --header "X-Correlation-Id: $cid"
-curl.exe --include --request PUT "$attempt/result" --header "X-Correlation-Id: $cid" --header 'Content-Type: application/json' --data-binary '@.\examples\requests\resultado-timeout.json'
+curl.exe --include --request PUT "$attempt/result" --header "X-Correlation-Id: $cid" --header 'Content-Type: application/json' --data-binary '@.\examples\recordAttemptResult\cierre_timeout_req.json'
 curl.exe --include "$payment" --header "X-Correlation-Id: $cid"
 curl.exe --include --request POST "$payment/attempts" --header "X-Correlation-Id: $cid"
 ```

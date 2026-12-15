@@ -42,7 +42,7 @@ El registro de débitos y los contadores viven en la instancia. Conserva el proc
 
 ## Peticiones directas al simulador
 
-En otra terminal PowerShell dentro de `core-mock/`, carga el bloque. `--include` muestra el estado HTTP y las cabeceras junto con el cuerpo. Para comparar con los ejemplos, comprueba los nombres calificados y los valores del `Body`. Los prefijos pueden variar y la instancia genera las referencias.
+En otra terminal PowerShell dentro de `core-mock/`, carga el bloque. `--include` muestra el estado HTTP y las cabeceras junto con el cuerpo. Para comparar con los ejemplos, comprueba los nombres calificados y los valores del `Body`. Los prefijos pueden variar y la instancia genera las referencias. [Ejemplos SOAP por operación](examples/README.md)
 
 ```powershell
 $base = 'http://127.0.0.1:1080'
@@ -50,8 +50,8 @@ $rutaT = '/soap/WS_Transferencia'
 $rutaC = '/soap/WS_ConsultaTransferencia'
 $accionT = 'urn:bancointernacional:arquetipo:core:transferencia:v1:WS_Transferencia'
 $accionC = 'urn:bancointernacional:arquetipo:core:consulta-transferencia:v1:WS_ConsultaTransferencia'
-$xmlT = '.\examples\requests\transferencia.xml'
-$xmlC = '.\examples\requests\consulta.xml'
+$xmlT = '.\examples\WS_Transferencia\transferencia_req.xml'
+$xmlC = '.\examples\WS_ConsultaTransferencia\consulta_req.xml'
 
 function Invoke-CoreSoap {
     param([string]$Ruta, [string]$Accion, [string]$Archivo, [string]$Id, [int]$Espera = 20)
@@ -68,12 +68,12 @@ function Invoke-CoreSoap {
 
 | Escenario | Preparación y petición | Comprobación |
 |---|---|---|
-| E01 · Ejecución exitosa | En una instancia nueva `SUCCESS`, ejecuta `Invoke-CoreSoap $rutaT $accionT $xmlT 'demo-e01'`. | HTTP `200`, código `00` y referencia del débito. El contador monetario llega a uno. [Respuesta de ejemplo](examples/responses/transferencia-00.xml) |
-| E02 · Error general | En una instancia nueva `GENERAL_ERROR`, ejecuta `Invoke-CoreSoap $rutaT $accionT $xmlT 'demo-e02'`. | HTTP `200`, código `99` y referencia ausente. El contador monetario llega a uno. Una consulta devuelve la lista vacía. [Respuesta de ejemplo](examples/responses/transferencia-99.xml) |
-| E03 · Timeout ambiguo | En una instancia nueva `AMBIGUOUS_TIMEOUT`, ejecuta la secuencia de abajo. | La transferencia vence a los 8 s. La consulta recupera el débito de esa única invocación durante la demora de 15 s. [Respuesta si el cliente sigue conectado](examples/responses/transferencia-00.xml) |
-| C01 · Consulta con coincidencias | Conserva la instancia de E01 y ejecuta `Invoke-CoreSoap $rutaC $accionC $xmlC 'demo-c01'`. | HTTP `200` con la referencia registrada, la cuenta de origen, los demás datos de la solicitud y el desplazamiento `-05:00`. El contador monetario sigue en uno. [Respuesta de ejemplo](examples/responses/consulta-con-registros.xml) |
-| C02 · Consulta sin coincidencias | En una instancia nueva `SUCCESS`, ejecuta `Invoke-CoreSoap $rutaC $accionC $xmlC 'demo-c02'` antes de transferir. | HTTP `200` con `transferencias` vacío. El contador monetario sigue en cero. [Respuesta de ejemplo](examples/responses/consulta-vacia.xml) |
-| C03 · Error técnico de consulta | Arranca con `--query-error=true` y ejecuta `Invoke-CoreSoap $rutaC $accionC $xmlC 'demo-c03'`. | HTTP `500` con SOAP Fault `Server` del core. El contador monetario sigue en cero. [Respuesta de ejemplo](examples/responses/consulta-fault.xml) |
+| E01 · Ejecución exitosa | En una instancia nueva `SUCCESS`, ejecuta `Invoke-CoreSoap $rutaT $accionT $xmlT 'demo-e01'`. | HTTP `200`, código `00` y referencia del débito. El contador monetario llega a uno. [Respuesta de ejemplo](examples/WS_Transferencia/transferencia_00_res.xml) |
+| E02 · Error general | En una instancia nueva `GENERAL_ERROR`, ejecuta `Invoke-CoreSoap $rutaT $accionT $xmlT 'demo-e02'`. | HTTP `200`, código `99` y referencia ausente. El contador monetario llega a uno. Una consulta devuelve la lista vacía. [Respuesta de ejemplo](examples/WS_Transferencia/transferencia_99_res.xml) |
+| E03 · Timeout ambiguo | En una instancia nueva `AMBIGUOUS_TIMEOUT`, ejecuta la secuencia de abajo. | La transferencia vence a los 8 s. La consulta recupera el débito de esa única invocación durante la demora de 15 s. [Respuesta si el cliente sigue conectado](examples/WS_Transferencia/transferencia_00_res.xml) |
+| C01 · Consulta con coincidencias | Conserva la instancia de E01 y ejecuta `Invoke-CoreSoap $rutaC $accionC $xmlC 'demo-c01'`. | HTTP `200` con la referencia registrada, la cuenta de origen, los demás datos de la solicitud y el desplazamiento `-05:00`. El contador monetario sigue en uno. [Respuesta de ejemplo](examples/WS_ConsultaTransferencia/consulta_con_registros_res.xml) |
+| C02 · Consulta sin coincidencias | En una instancia nueva `SUCCESS`, ejecuta `Invoke-CoreSoap $rutaC $accionC $xmlC 'demo-c02'` antes de transferir. | HTTP `200` con `transferencias` vacío. El contador monetario sigue en cero. [Respuesta de ejemplo](examples/WS_ConsultaTransferencia/consulta_vacia_res.xml) |
+| C03 · Error técnico de consulta | Arranca con `--query-error=true` y ejecuta `Invoke-CoreSoap $rutaC $accionC $xmlC 'demo-c03'`. | HTTP `500` con SOAP Fault `Server` del core. El contador monetario sigue en cero. [Respuesta de ejemplo](examples/WS_ConsultaTransferencia/fault_del_core_res.xml) |
 
 ### E03 directo
 
@@ -123,11 +123,11 @@ java -jar ..\core-adapter\target\core-adapter.jar `
     --adapter.connector.response-timeout=12s
 ```
 
-Desde la terminal de peticiones usa el ejemplo JSON vigente del adaptador. Envía el POST una sola vez y ejecuta el GET con la misma instancia del mock. [Ejemplo JSON](../core-adapter/examples/json/transferencia-interbancaria.json)
+Desde la terminal de peticiones usa el ejemplo JSON vigente del adaptador. Envía el POST una sola vez y ejecuta el GET con la misma instancia del mock. [Ejemplo JSON](../core-adapter/examples/executeTransfer/transferencia_interbancaria_req.json)
 
 ```powershell
 $url = 'http://127.0.0.1:8082/internal/v1/transfers'
-$json = '..\core-adapter\examples\json\transferencia-interbancaria.json'
+$json = '..\core-adapter\examples\executeTransfer\transferencia_interbancaria_req.json'
 curl.exe --silent --show-error --include --retry 0 --max-time 20 `
     --request POST "$url" `
     --header 'Content-Type: application/json' `

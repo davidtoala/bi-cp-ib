@@ -29,7 +29,9 @@ core-adapter/
 ├── src/main/resources/
 ├── src/test/java/
 ├── src/test/resources/soap/
-├── examples/json/
+├── examples/
+│   ├── executeTransfer/
+│   └── queryTransfers/
 └── README.md
 ```
 
@@ -195,8 +197,10 @@ Entrega `README.md` con la arquitectura, responsabilidades, casos de uso con esc
 
 | Archivo o grupo | Uso |
 |---|---|
-| `examples/json/transferencia-interbancaria.json` | Copia el ejemplo `transferenciaInterbancaria` del OpenAPI. Se usa con `curl.exe` y en las pruebas que necesiten ese cuerpo. |
-| `examples/json/transferencia-invalida.json` | Parte del mismo ejemplo y omite `sourceAccount`. Se usa para demostrar E02. |
+| `examples/executeTransfer/transferencia_interbancaria_req.json` | Copia el ejemplo `transferenciaInterbancaria` del OpenAPI. Se usa con `curl.exe` y en las pruebas que necesiten ese cuerpo. |
+| `examples/executeTransfer/transferencia_interna_req.json` | Copia el ejemplo `transferenciaInterna` del OpenAPI. Comparte la respuesta de confirmación con la solicitud interbancaria. |
+| `examples/executeTransfer/transferencia_invalida_req.json` | Parte del mismo ejemplo y omite `sourceAccount`. Se usa para demostrar E02. |
+| `examples/executeTransfer/*_res.json` y `examples/queryTransfers/*_res.json` | Cuerpos de respuesta por operación para los escenarios del OpenAPI. Usa un archivo por motivo de error y conserva los dos ejemplos `200` de consulta. |
 | `src/test/resources/soap/` | XML sintéticos de éxito `00`, error `99`, consultas con registros o vacías y Faults técnicos de timeout e incompatibilidad. Usa el orden y los namespaces de los WSDL. |
 | Faults de ventana y cuota | Lee los XML canónicos directamente de `../core-connector/contracts/connector/`. Para el caso incompleto genera la variante en memoria a partir del archivo de referencia. |
 
@@ -263,7 +267,7 @@ Si cambias puertos, ajusta la base del conector y la URL REST del cliente. Ejecu
 $url = 'http://127.0.0.1:8082/internal/v1/transfers'
 
 function Invoke-TransferDemo {
-    param([string]$Id, [string]$File = '.\examples\json\transferencia-interbancaria.json')
+    param([string]$Id, [string]$File = '.\examples\executeTransfer\transferencia_interbancaria_req.json')
 
     curl.exe --silent --show-error --include --retry 0 --max-time 20 `
         --request POST "$url" `
@@ -291,7 +295,7 @@ Incluye en el README el arranque completo de cada variante, la petición, los da
 |---|---|---|
 | E01 y C01 · Transferencia confirmada y consulta | Usa el arranque base. Ejecuta `Invoke-TransferDemo 'demo-e01'` y luego `Invoke-QueryDemo 'demo-c01'` en la misma instancia. | `200 EXECUTION_CONFIRMED` y consulta `200` con la misma referencia. El GET incluye `Cache-Control: no-store`. |
 | C02 · Consulta vacía | Usa un `core-mock` nuevo en `SUCCESS` y ejecuta `Invoke-QueryDemo 'demo-c02'` antes de transferir. | `200` con `transfers=[]`. |
-| E02 y C03 · Datos inválidos | Ejecuta `Invoke-TransferDemo 'demo-e02' '.\examples\json\transferencia-invalida.json'`. Para C03, usa el curl del GET con `date=2026-02-30`. | `400 INVALID_REQUEST` por cada petición y cero llamadas del adaptador al conector para esas peticiones. |
+| E02 y C03 · Datos inválidos | Ejecuta `Invoke-TransferDemo 'demo-e02' '.\examples\executeTransfer\transferencia_invalida_req.json'`. Para C03, usa el curl del GET con `date=2026-02-30`. | `400 INVALID_REQUEST` por cada petición y cero llamadas del adaptador al conector para esas peticiones. |
 | E03 · Ventana nocturna | Reinicia el conector con perfil `local` y `--connector.demo.fixed-instant=2026-12-13T04:30:00Z`. Ejecuta `Invoke-TransferDemo 'demo-e03'`. | `503 NOT_SENT`, `CORE_NIGHT_WINDOW` y `retryAt=2026-12-13T01:30:00-05:00`. El contador de transferencias del core simulado no aumenta. |
 | E04 y C04 · Cuota agotada | Reinicia el conector con el instante base y `--connector.quota.requests-per-second=1`. Usa `Invoke-QueryDemo 'demo-ocupa-cupo'` para consumir la admisión. Ejecuta `Invoke-TransferDemo 'demo-e04'` y `Invoke-QueryDemo 'demo-c04'`. | La primera consulta devuelve `200`. La transferencia devuelve `429 NOT_SENT` y la consulta siguiente devuelve `429` de consulta, ambas con `CORE_TPS_QUOTA_EXCEEDED` y `retryAt`. El core simulado solo recibió la consulta admitida. |
 | E06 · Código general `99` | Reinicia `core-mock` con `--scenario=GENERAL_ERROR` y ejecuta `Invoke-TransferDemo 'demo-e06'` con el conector en horario habilitado. | `500 UNKNOWN`, `CORE_GENERAL_ERROR`, `coreCode="99"`. Se observa una sola transferencia. |

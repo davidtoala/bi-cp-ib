@@ -1,0 +1,9 @@
+{
+  "type": "urn:bancointernacional:arquetipo:core-adapter:problem:core-transport-error",
+  "title": "Fallo de transporte hacia el core",
+  "status": 502,
+  "detail": "Se perdió la respuesta después de un posible envío de la transferencia.",
+  "reasonCode": "CORE_TRANSPORT_ERROR",
+  "correlationId": "demo-transferencia-001",
+  "outcome": "UNKNOWN"
+}

@@ -1,0 +1,8 @@
+{
+  "type": "urn:bancointernacional:arquetipo:core-adapter:problem:core-soap-fault",
+  "title": "Fallo SOAP del core",
+  "status": 502,
+  "detail": "El core devolvió un Fault al procesar la consulta.",
+  "reasonCode": "CORE_SOAP_FAULT",
+  "correlationId": "demo-consulta-001"
+}

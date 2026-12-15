@@ -17,8 +17,8 @@ public final class TestFixtures {
         return Clock.fixed(OffsetDateTime.parse(localTimestamp).toInstant(), GUAYAQUIL);
     }
 
-    public static byte[] example(String filename) throws IOException {
-        return read("/examples/soap/" + filename);
+    public static byte[] example(String path) throws IOException {
+        return read("/examples/" + path);
     }
 
     public static byte[] wsdl(String filename) throws IOException {

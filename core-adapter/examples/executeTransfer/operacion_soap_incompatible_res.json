@@ -1,0 +1,9 @@
+{
+  "type": "urn:bancointernacional:arquetipo:core-adapter:problem:invalid-soap-operation",
+  "title": "Operación SOAP incompatible",
+  "status": 500,
+  "detail": "El conector rechazó la operación SOAP antes de enviarla al core.",
+  "reasonCode": "INVALID_SOAP_OPERATION",
+  "correlationId": "demo-transferencia-001",
+  "outcome": "NOT_SENT"
+}

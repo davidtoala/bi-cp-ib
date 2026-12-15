@@ -1,0 +1,11 @@
+{
+  "type": "urn:bancointernacional:arquetipo:transfer-executor:problem:core-adapter-request-rejected",
+  "title": "Solicitud de ejecución rechazada por el adaptador",
+  "status": 502,
+  "detail": "El adaptador rechazó la solicitud antes de invocar al core. Consulte la orden por paymentId.",
+  "instance": "/internal/v1/payments/9a682c35-52df-4ad5-93c8-54ce39230ec4/executions",
+  "reasonCode": "CORE_ADAPTER_REQUEST_REJECTED",
+  "correlationId": "demo-validacion-adaptador-001",
+  "paymentId": "9a682c35-52df-4ad5-93c8-54ce39230ec4",
+  "attemptId": "27834d36-6e30-46c3-91a7-82b775a8a9b1"
+}

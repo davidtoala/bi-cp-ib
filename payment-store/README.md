@@ -64,7 +64,7 @@ java -jar .\target\payment-store.jar
 
 ## Contrato HTTP
 
-[OpenAPI 3.1 de payment-store](contracts/payment-store.openapi.yaml) define las rutas y las variantes JSON. Los identificadores de orden e intento tienen formato UUID. Todas las respuestas incluyen `X-Correlation-Id`. Si se omite en la solicitud, se genera un UUID. Las escrituras con cuerpo reciben `Content-Type: application/json`.
+[OpenAPI 3.1 de payment-store](contracts/payment-store.openapi.yaml) define las rutas y las variantes JSON. Los identificadores de orden e intento tienen formato UUID. Todas las respuestas incluyen `X-Correlation-Id`. Si se omite en la solicitud, se genera un UUID. Las escrituras con cuerpo reciben `Content-Type: application/json`. [Ejemplos por operación](examples/README.md)
 
 | Método y ruta relativa a `/internal/v1/payments` | Cuerpo | Respuesta satisfactoria |
 |---|---|---|
@@ -93,7 +93,7 @@ $cid = 'demo-e03-001'
 
 function New-DemoOrder([string]$id = [guid]::NewGuid().ToString()) {
     $url = "$api/$id"
-    curl.exe --silent --show-error --include --request PUT "$url" --header "X-Correlation-Id: $cid" --header 'Content-Type: application/json' --data-binary '@.\examples\requests\alta-orden.json' | Out-Host
+    curl.exe --silent --show-error --include --request PUT "$url" --header "X-Correlation-Id: $cid" --header 'Content-Type: application/json' --data-binary '@.\examples\registerPayment\alta_orden_req.json' | Out-Host
     return $url
 }
 
@@ -119,34 +119,34 @@ El importe admite hasta 17 dígitos enteros significativos y dos decimales. La e
 
 | Escenario | Estado inicial y entrada | Respuesta y evidencia |
 |---|---|---|
-| Registrar una orden nueva · Positivo | UUID nuevo con [alta-orden.json](examples/requests/alta-orden.json). | `201` con `Location` y [orden aprobada](examples/responses/orden-aprobada.json). Inserta una orden `APPROVED` v1, con cuentas textuales y cero intentos. |
-| Repetir el alta · Positivo | Orden existente con la misma transferencia. [Alta equivalente](examples/requests/alta-orden-equivalente.json) expresa `125.5`. | `200` con la [orden vigente](examples/responses/orden-aprobada.json). Conserva versión e historial. |
-| Reutilizar el ID con otro importe · Negativo | Orden existente con `125.50`. [Alta en conflicto](examples/requests/alta-orden-conflicto.json) envía `126.50`. | [`409 PAYMENT_DATA_CONFLICT`](examples/responses/problema-datos-conflicto.json). Persiste el importe y la versión originales. |
-| Registrar datos inválidos · Negativo | UUID nuevo con importe `0.00`, o UUID mal formado con datos válidos. | [`400 INVALID_REQUEST`](examples/responses/problema-solicitud-invalida.json). Cero filas creadas. |
+| Registrar una orden nueva · Positivo | UUID nuevo con [alta_orden_req.json](examples/registerPayment/alta_orden_req.json). | `201` con `Location` y [orden aprobada](examples/registerPayment/alta_orden_res.json). Inserta una orden `APPROVED` v1, con cuentas textuales y cero intentos. |
+| Repetir el alta · Positivo | Orden existente con la misma transferencia. [Alta equivalente](examples/registerPayment/alta_orden_equivalente_req.json) expresa `125.5`. | `200` con la [orden vigente](examples/registerPayment/alta_orden_res.json). Conserva versión e historial. |
+| Reutilizar el ID con otro importe · Negativo | Orden existente con `125.50`. [Alta en conflicto](examples/registerPayment/alta_orden_conflicto_req.json) envía `126.50`. | [`409 PAYMENT_DATA_CONFLICT`](examples/registerPayment/alta_orden_conflicto_res.json). Persiste el importe y la versión originales. |
+| Registrar datos inválidos · Negativo | UUID nuevo con importe `0.00`, o UUID mal formado con datos válidos. | [`400 INVALID_REQUEST`](examples/registerPayment/solicitud_invalida_res.json). Cero filas creadas. |
 
 ```powershell
 # Alta nueva
 $payment = "$api/$([guid]::NewGuid())"
-curl.exe --include --request PUT "$payment" --header "X-Correlation-Id: $cid" --header 'Content-Type: application/json' --data-binary '@.\examples\requests\alta-orden.json'
+curl.exe --include --request PUT "$payment" --header "X-Correlation-Id: $cid" --header 'Content-Type: application/json' --data-binary '@.\examples\registerPayment\alta_orden_req.json'
 
 # Repetición equivalente y conflicto sobre órdenes preparadas por separado
 $payment = New-DemoOrder
-curl.exe --include --request PUT "$payment" --header "X-Correlation-Id: $cid" --header 'Content-Type: application/json' --data-binary '@.\examples\requests\alta-orden-equivalente.json'
+curl.exe --include --request PUT "$payment" --header "X-Correlation-Id: $cid" --header 'Content-Type: application/json' --data-binary '@.\examples\registerPayment\alta_orden_equivalente_req.json'
 $payment = New-DemoOrder
-curl.exe --include --request PUT "$payment" --header "X-Correlation-Id: $cid" --header 'Content-Type: application/json' --data-binary '@.\examples\requests\alta-orden-conflicto.json'
+curl.exe --include --request PUT "$payment" --header "X-Correlation-Id: $cid" --header 'Content-Type: application/json' --data-binary '@.\examples\registerPayment\alta_orden_conflicto_req.json'
 
 # Importe y UUID inválidos
 $payment = "$api/$([guid]::NewGuid())"
-curl.exe --include --request PUT "$payment" --header "X-Correlation-Id: $cid" --header 'Content-Type: application/json' --data-binary '@.\examples\requests\alta-orden-invalida.json'
-curl.exe --include --request PUT "$api/1-1-1-1-1" --header "X-Correlation-Id: $cid" --header 'Content-Type: application/json' --data-binary '@.\examples\requests\alta-orden.json'
+curl.exe --include --request PUT "$payment" --header "X-Correlation-Id: $cid" --header 'Content-Type: application/json' --data-binary '@.\examples\registerPayment\solicitud_invalida_req.json'
+curl.exe --include --request PUT "$api/1-1-1-1-1" --header "X-Correlation-Id: $cid" --header 'Content-Type: application/json' --data-binary '@.\examples\registerPayment\alta_orden_req.json'
 ```
 
 ### CU02. Consultar la orden y su último intento
 
 | Escenario | Estado inicial y entrada | Respuesta y evidencia |
 |---|---|---|
-| Consultar una orden incierta · Positivo | Orden cuya última ejecución cerró con `UNKNOWN`. Ejecuta el recorrido de incertidumbre de CU05 para preparar `$timeoutPayment`. | `200` con [orden pendiente](examples/responses/orden-pendiente.json) y el intento de mayor número, incluidos marca y resultado. Lectura de la orden y del intento persistidos. |
-| Consultar una orden inexistente · Negativo | UUID válido sin alta previa. | [`404 PAYMENT_NOT_FOUND`](examples/responses/problema-orden-inexistente.json). Sin escrituras. |
+| Consultar una orden incierta · Positivo | Orden cuya última ejecución cerró con `UNKNOWN`. Ejecuta el recorrido de incertidumbre de CU05 para preparar `$timeoutPayment`. | `200` con [orden pendiente](examples/getPayment/orden_pendiente_res.json) y el intento de mayor número, incluidos marca y resultado. Lectura de la orden y del intento persistidos. |
+| Consultar una orden inexistente · Negativo | UUID válido sin alta previa. | [`404 PAYMENT_NOT_FOUND`](examples/getPayment/orden_inexistente_res.json). Sin escrituras. |
 
 ```powershell
 curl.exe --include --request GET "$timeoutPayment" --header "X-Correlation-Id: $cid"
@@ -157,10 +157,10 @@ curl.exe --include --request GET "$api/$([guid]::NewGuid())" --header "X-Correla
 
 | Escenario | Estado inicial y entrada | Respuesta y evidencia |
 |---|---|---|
-| Reservar aprobada o diferida habilitada · Positivo | `APPROVED`, o `DEFERRED` con `retryAt <= now`. | `201` con `Location` y [orden reservada](examples/responses/orden-reservada.json). Ajusta la versión, limpia `retryAt` y crea el siguiente intento. |
-| Dos reservas simultáneas · Negativo para la perdedora | Dos `POST` contra la misma orden `APPROVED`. | Un `201` y un [`409 PAYMENT_NOT_RESERVABLE`](examples/responses/problema-no-reservable.json). La orden queda en v2 con un intento. |
-| Reservar antes de `retryAt` · Negativo | Orden `DEFERRED` con fecha futura. | [`409 PAYMENT_RETRY_NOT_DUE`](examples/responses/problema-reserva-prematura.json). Conserva versión e intentos. |
-| Reservar una orden con posible débito · Negativo | Orden `PENDING_RECONCILIATION` tras el recorrido de incertidumbre de CU05. | [`409 PAYMENT_NOT_RESERVABLE`](examples/responses/problema-no-reservable.json). El intento cerrado sigue siendo el último. |
+| Reservar aprobada o diferida habilitada · Positivo | `APPROVED`, o `DEFERRED` con `retryAt <= now`. | `201` con `Location` y [orden reservada](examples/reservePayment/orden_reservada_res.json). Ajusta la versión, limpia `retryAt` y crea el siguiente intento. |
+| Dos reservas simultáneas · Negativo para la perdedora | Dos `POST` contra la misma orden `APPROVED`. | Un `201` y un [`409 PAYMENT_NOT_RESERVABLE`](examples/reservePayment/orden_no_reservable_res.json). La orden queda en v2 con un intento. |
+| Reservar antes de `retryAt` · Negativo | Orden `DEFERRED` con fecha futura. | [`409 PAYMENT_RETRY_NOT_DUE`](examples/reservePayment/reserva_prematura_res.json). Conserva versión e intentos. |
+| Reservar una orden con posible débito · Negativo | Orden `PENDING_RECONCILIATION` tras el recorrido de incertidumbre de CU05. | [`409 PAYMENT_NOT_RESERVABLE`](examples/reservePayment/orden_no_reservable_res.json). El intento cerrado sigue siendo el último. |
 
 ```powershell
 $payment = New-DemoOrder
@@ -245,9 +245,9 @@ Para la primera marca, el intento debe ser el activo de una orden `PROCESSING` y
 
 | Escenario | Estado inicial y entrada | Respuesta y evidencia |
 |---|---|---|
-| Marcar el intento activo · Positivo | Orden recién reservada. `PUT` sin cuerpo. | `201` con [la marca](examples/responses/marca-envio.json). Persiste `possibleSendAt` en el intento y conserva la versión de la orden. |
-| Repetir la marca · Positivo | El mismo intento ya tiene marca, incluso después del cierre. | `200` con [el mismo instante](examples/responses/marca-envio.json). Conserva la marca original. |
-| Usar un intento de otra orden · Negativo | Orden existente e identificador de un intento ajeno. | [`404 PAYMENT_ATTEMPT_NOT_FOUND`](examples/responses/problema-intento-inexistente.json). Sin cambios en la orden ni el intento. |
+| Marcar el intento activo · Positivo | Orden recién reservada. `PUT` sin cuerpo. | `201` con [la marca](examples/markPossibleDispatch/marca_envio_res.json). Persiste `possibleSendAt` en el intento y conserva la versión de la orden. |
+| Repetir la marca · Positivo | El mismo intento ya tiene marca, incluso después del cierre. | `200` con [el mismo instante](examples/markPossibleDispatch/marca_envio_res.json). Conserva la marca original. |
+| Usar un intento de otra orden · Negativo | Orden existente e identificador de un intento ajeno. | [`404 PAYMENT_ATTEMPT_NOT_FOUND`](examples/markPossibleDispatch/intento_inexistente_res.json). Sin cambios en la orden ni el intento. |
 
 ```powershell
 $newAttempt = New-DemoAttempt
@@ -267,14 +267,14 @@ El código HTTP del adaptador informa del resultado de la llamada monetaria. El 
 
 | Escenario | Estado inicial y cuerpo | Respuesta y evidencia |
 |---|---|---|
-| Confirmación del core · Positivo | Intento marcado. [`EXECUTION_CONFIRMED`](examples/requests/resultado-ejecutado.json) con `coreCode: "00"` y referencia opcional. | `201` con [cierre `EXECUTED`](examples/responses/cierre-ejecutado.json). Orden v3 y un evento con ese estado. |
-| Rechazo previo temporal · Positivo | Intento marcado. `NOT_SENT` con [ventana](examples/requests/resultado-diferido-ventana.json) o [cupo](examples/requests/resultado-diferido-cupo.json) y fecha mínima. | `201` con cierre `DEFERRED` por [ventana](examples/responses/cierre-diferido-ventana.json) o por [cupo](examples/responses/cierre-diferido-cupo.json). Orden v3 y un evento con la misma fecha mínima. |
-| Rechazo SOAP definitivo · Negativo de negocio | Intento marcado. [`INVALID_SOAP_OPERATION`](examples/requests/resultado-fallido.json). | `201` con [cierre `FAILED`](examples/responses/cierre-fallido.json). Orden v3, un evento y `retryAt` ausente. |
-| Timeout ambiguo o código 99 · Negativo de negocio | Intento marcado. `UNKNOWN` con [timeout](examples/requests/resultado-timeout.json) o [código 99](examples/requests/resultado-codigo-99.json). | `201` con cierre `PENDING_RECONCILIATION` por [timeout](examples/responses/cierre-timeout.json) o [código 99](examples/responses/cierre-codigo-99.json). Conserva la evidencia y un evento en v3, con consulta posterior `200`. |
-| Repetir un resultado guardado · Positivo | Intento cerrado. Cuerpo equivalente al original. | `200` con el [cierre original](examples/responses/cierre-timeout.json). Mantiene versión y evento, incluso si ya existe un intento posterior como en CU03. |
-| Cambiar un resultado guardado · Negativo | Timeout persistido. Envía [código 99](examples/requests/resultado-codigo-99.json) al mismo intento. | [`409 PAYMENT_ATTEMPT_RESULT_CONFLICT`](examples/responses/problema-resultado-conflicto.json). Conserva el cierre original. |
-| Cerrar sin marca · Negativo | Intento activo con `possibleSendAt` ausente. [Resultado válido](examples/requests/resultado-timeout.json). | [`409 PAYMENT_DISPATCH_MARK_REQUIRED`](examples/responses/problema-marca-requerida.json). Preserva orden e intento abiertos y Outbox vacío para esa orden. |
-| Enviar un resultado incoherente · Negativo | Intento marcado. `UNKNOWN` [con fecha mínima](examples/requests/resultado-invalido.json) o `NOT_SENT` temporal [sin fecha mínima](examples/requests/resultado-sin-retry.json). | [`400 INVALID_REQUEST`](examples/responses/problema-solicitud-invalida.json). Mantiene la orden `PROCESSING` y el intento abierto. |
+| Confirmación del core · Positivo | Intento marcado. [`EXECUTION_CONFIRMED`](examples/recordAttemptResult/cierre_ejecutado_req.json) con `coreCode: "00"` y referencia opcional. | `201` con [cierre `EXECUTED`](examples/recordAttemptResult/cierre_ejecutado_res.json). Orden v3 y un evento con ese estado. |
+| Rechazo previo temporal · Positivo | Intento marcado. `NOT_SENT` con [ventana](examples/recordAttemptResult/cierre_diferido_ventana_req.json) o [cupo](examples/recordAttemptResult/cierre_diferido_cupo_req.json) y fecha mínima. | `201` con cierre `DEFERRED` por [ventana](examples/recordAttemptResult/cierre_diferido_ventana_res.json) o por [cupo](examples/recordAttemptResult/cierre_diferido_cupo_res.json). Orden v3 y un evento con la misma fecha mínima. |
+| Rechazo SOAP definitivo · Negativo de negocio | Intento marcado. [`INVALID_SOAP_OPERATION`](examples/recordAttemptResult/cierre_fallido_req.json). | `201` con [cierre `FAILED`](examples/recordAttemptResult/cierre_fallido_res.json). Orden v3, un evento y `retryAt` ausente. |
+| Timeout ambiguo o código 99 · Negativo de negocio | Intento marcado. `UNKNOWN` con [timeout](examples/recordAttemptResult/cierre_timeout_req.json) o [código 99](examples/recordAttemptResult/cierre_codigo_99_req.json). | `201` con cierre `PENDING_RECONCILIATION` por [timeout](examples/recordAttemptResult/cierre_timeout_res.json) o [código 99](examples/recordAttemptResult/cierre_codigo_99_res.json). Conserva la evidencia y un evento en v3, con consulta posterior `200`. |
+| Repetir un resultado guardado · Positivo | Intento cerrado. Cuerpo equivalente al original. | `200` con el [cierre original](examples/recordAttemptResult/cierre_timeout_res.json). Mantiene versión y evento, incluso si ya existe un intento posterior como en CU03. |
+| Cambiar un resultado guardado · Negativo | Timeout persistido. Envía [código 99](examples/recordAttemptResult/cierre_codigo_99_req.json) al mismo intento. | [`409 PAYMENT_ATTEMPT_RESULT_CONFLICT`](examples/recordAttemptResult/resultado_conflicto_res.json). Conserva el cierre original. |
+| Cerrar sin marca · Negativo | Intento activo con `possibleSendAt` ausente. [Resultado válido](examples/recordAttemptResult/cierre_timeout_req.json). | [`409 PAYMENT_DISPATCH_MARK_REQUIRED`](examples/recordAttemptResult/marca_requerida_res.json). Preserva orden e intento abiertos y Outbox vacío para esa orden. |
+| Enviar un resultado incoherente · Negativo | Intento marcado. `UNKNOWN` [con fecha mínima](examples/recordAttemptResult/resultado_invalido_req.json) o `NOT_SENT` temporal [sin fecha mínima](examples/recordAttemptResult/resultado_sin_retry_at_req.json). | [`400 INVALID_REQUEST`](examples/registerPayment/solicitud_invalida_res.json). Mantiene la orden `PROCESSING` y el intento abierto. |
 
 #### Confirmación, rechazo definitivo y cupo
 
@@ -282,10 +282,10 @@ La ventana nocturna se reproduce con un instante dinámico en el recorrido de fe
 
 ```powershell
 $executed = New-DemoAttempt -Mark
-curl.exe --include --request PUT "$($executed.Attempt)/result" --header "X-Correlation-Id: $cid" --header 'Content-Type: application/json' --data-binary '@.\examples\requests\resultado-ejecutado.json'
+curl.exe --include --request PUT "$($executed.Attempt)/result" --header "X-Correlation-Id: $cid" --header 'Content-Type: application/json' --data-binary '@.\examples\recordAttemptResult\cierre_ejecutado_req.json'
 
 $failed = New-DemoAttempt -Mark
-curl.exe --include --request PUT "$($failed.Attempt)/result" --header "X-Correlation-Id: $cid" --header 'Content-Type: application/json' --data-binary '@.\examples\requests\resultado-fallido.json'
+curl.exe --include --request PUT "$($failed.Attempt)/result" --header "X-Correlation-Id: $cid" --header 'Content-Type: application/json' --data-binary '@.\examples\recordAttemptResult\cierre_fallido_req.json'
 
 $quota = New-DemoAttempt -Mark
 $quotaId = ($quota.Payment -split '/')[-1]
@@ -301,11 +301,11 @@ curl.exe --include --request GET "$($quota.Payment)" --header "X-Correlation-Id:
 Ejecuta cada resultado sobre una orden nueva. `New-DemoAttempt -Mark` hace el alta, reserva la orden, toma el UUID de `lastAttempt.attemptId` y confirma la marca. El cierre devuelve `201`, la consulta devuelve `200` con v3 y el nuevo `POST` devuelve `409 PAYMENT_NOT_RESERVABLE`. Repetir el cierre devuelve `200` con el mismo UUID, `completedAt` y resultado. Repetir la marca devuelve `200` con el `possibleSendAt` original. Conserva ambos ID para verificar el Outbox y el reinicio.
 
 ```powershell
-foreach ($file in 'resultado-timeout.json', 'resultado-codigo-99.json') {
+foreach ($file in 'cierre_timeout_req.json', 'cierre_codigo_99_req.json') {
     $scenario = New-DemoAttempt -Mark
     $payment = $scenario.Payment
     $attempt = $scenario.Attempt
-    $body = "@.\examples\requests\$file"
+    $body = "@.\examples\recordAttemptResult\$file"
     curl.exe --include --request PUT "$attempt/result" --header "X-Correlation-Id: $cid" --header 'Content-Type: application/json' --data-binary "$body"
     curl.exe --include --request GET "$payment" --header "X-Correlation-Id: $cid"
     curl.exe --include --request POST "$payment/attempts" --header "X-Correlation-Id: $cid"
@@ -313,7 +313,7 @@ foreach ($file in 'resultado-timeout.json', 'resultado-codigo-99.json') {
     curl.exe --include --request PUT "$attempt/dispatch-marker" --header "X-Correlation-Id: $cid-replay"
     curl.exe --include --request GET "$payment" --header "X-Correlation-Id: $cid"
 
-    if ($file -eq 'resultado-timeout.json') {
+    if ($file -eq 'cierre_timeout_req.json') {
         $timeoutPayment = $payment
         $timeoutId = ($payment -split '/')[-1]
     } else {
@@ -326,15 +326,15 @@ foreach ($file in 'resultado-timeout.json', 'resultado-codigo-99.json') {
 
 ```powershell
 $closed = New-DemoAttempt -Mark
-curl.exe --include --request PUT "$($closed.Attempt)/result" --header "X-Correlation-Id: $cid" --header 'Content-Type: application/json' --data-binary '@.\examples\requests\resultado-timeout.json'
-curl.exe --include --request PUT "$($closed.Attempt)/result" --header "X-Correlation-Id: $cid" --header 'Content-Type: application/json' --data-binary '@.\examples\requests\resultado-codigo-99.json'
+curl.exe --include --request PUT "$($closed.Attempt)/result" --header "X-Correlation-Id: $cid" --header 'Content-Type: application/json' --data-binary '@.\examples\recordAttemptResult\cierre_timeout_req.json'
+curl.exe --include --request PUT "$($closed.Attempt)/result" --header "X-Correlation-Id: $cid" --header 'Content-Type: application/json' --data-binary '@.\examples\recordAttemptResult\cierre_codigo_99_req.json'
 
 $unmarked = New-DemoAttempt
-curl.exe --include --request PUT "$($unmarked.Attempt)/result" --header "X-Correlation-Id: $cid" --header 'Content-Type: application/json' --data-binary '@.\examples\requests\resultado-timeout.json'
+curl.exe --include --request PUT "$($unmarked.Attempt)/result" --header "X-Correlation-Id: $cid" --header 'Content-Type: application/json' --data-binary '@.\examples\recordAttemptResult\cierre_timeout_req.json'
 
-foreach ($file in 'resultado-invalido.json', 'resultado-sin-retry.json') {
+foreach ($file in 'resultado_invalido_req.json', 'resultado_sin_retry_at_req.json') {
     $invalid = New-DemoAttempt -Mark
-    curl.exe --include --request PUT "$($invalid.Attempt)/result" --header "X-Correlation-Id: $cid" --header 'Content-Type: application/json' --data-binary "@.\examples\requests\$file"
+    curl.exe --include --request PUT "$($invalid.Attempt)/result" --header "X-Correlation-Id: $cid" --header 'Content-Type: application/json' --data-binary "@.\examples\recordAttemptResult\$file"
 }
 ```
 

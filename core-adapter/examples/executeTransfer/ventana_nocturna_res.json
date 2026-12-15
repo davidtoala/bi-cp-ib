@@ -1,0 +1,10 @@
+{
+  "type": "urn:bancointernacional:arquetipo:core-adapter:problem:core-night-window",
+  "title": "Ventana nocturna del core",
+  "status": 503,
+  "detail": "El conector informó la próxima apertura para operaciones monetarias.",
+  "reasonCode": "CORE_NIGHT_WINDOW",
+  "correlationId": "demo-transferencia-001",
+  "outcome": "NOT_SENT",
+  "retryAt": "2026-12-13T01:30:00-05:00"
+}

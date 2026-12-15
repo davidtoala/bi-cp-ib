@@ -1,0 +1,9 @@
+{
+  "type": "urn:bancointernacional:arquetipo:core-adapter:problem:core-soap-fault",
+  "title": "Fallo SOAP del core",
+  "status": 500,
+  "detail": "El Fault recibido deja incierto el resultado del débito.",
+  "reasonCode": "CORE_SOAP_FAULT",
+  "correlationId": "demo-transferencia-001",
+  "outcome": "UNKNOWN"
+}

@@ -189,6 +189,6 @@ class AdapterTest {
     }
 
     private static TransferInstruction interbankInstruction() throws Exception {
-        return TransferInput.instruction(new JsonMapper().readTree(resource("examples/json/transferencia-interbancaria.json")));
+        return TransferInput.instruction(new JsonMapper().readTree(resource("examples/executeTransfer/transferencia_interbancaria_req.json")));
     }
 }

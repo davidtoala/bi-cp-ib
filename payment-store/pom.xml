@@ -48,12 +48,12 @@
                 <directory>src/test/resources</directory>
             </testResource>
             <testResource>
-                <directory>examples/requests</directory>
-                <targetPath>examples/requests</targetPath>
+                <directory>examples</directory>
+                <targetPath>examples</targetPath>
                 <includes>
-                    <include>alta-orden.json</include>
-                    <include>resultado-timeout.json</include>
-                    <include>resultado-diferido-ventana.json</include>
+                    <include>registerPayment/alta_orden_req.json</include>
+                    <include>recordAttemptResult/cierre_timeout_req.json</include>
+                    <include>recordAttemptResult/cierre_diferido_ventana_req.json</include>
                 </includes>
             </testResource>
         </testResources>

@@ -48,8 +48,8 @@ Indica cómo seleccionar el escenario cuando una misma solicitud admita distinta
 
 Guarda los cuerpos de ejemplo como archivos independientes, en JSON o XML según el contrato.
 
-- `examples/requests/` contiene los cuerpos de solicitud que se envían con `curl.exe`. Reutiliza el mismo archivo si varios escenarios comparten la entrada.
-- `examples/responses/` contiene los cuerpos de respuesta esperados. Usa nombres que permitan identificar el escenario que ilustran.
+- Usa una subcarpeta de `examples/` por operación. Nombra los cuerpos de solicitud `<escenario>_req.json` o `<escenario>_req.xml` y reutiliza el archivo cuando varios escenarios compartan la entrada.
+- Guarda los cuerpos de respuesta en la carpeta de la misma operación con `<escenario>_res.json` o `<escenario>_res.xml`.
 
 Referencia los archivos en la ficha de cada escenario. Documenta el método, la ruta, los parámetros, las cabeceras y el estado HTTP en la ficha. Cuando el escenario carezca de cuerpo o termine sin respuesta, registra en la ficha el resultado observable.
 

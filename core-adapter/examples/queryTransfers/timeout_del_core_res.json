@@ -1,0 +1,8 @@
+{
+  "type": "urn:bancointernacional:arquetipo:core-adapter:problem:core-response-timeout",
+  "title": "Tiempo de respuesta del core agotado",
+  "status": 504,
+  "detail": "Venció la espera de respuesta durante la consulta de transferencias.",
+  "reasonCode": "CORE_RESPONSE_TIMEOUT",
+  "correlationId": "demo-consulta-001"
+}

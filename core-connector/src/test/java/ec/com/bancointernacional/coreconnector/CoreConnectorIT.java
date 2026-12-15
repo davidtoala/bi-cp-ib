@@ -55,8 +55,8 @@ class CoreConnectorIT {
         // Arrange
         String correlationId = "demo-transferencia-001";
         String quotedAction = "\"" + TRANSFER_ACTION + "\"";
-        byte[] request = example("transferencia-request.xml");
-        byte[] expectedResponse = example("transferencia-00-response.xml");
+        byte[] request = example("WS_Transferencia/transferencia_req.xml");
+        byte[] expectedResponse = example("WS_Transferencia/transferencia_00_res.xml");
         RecordingCore core = new RecordingCore(call -> new CoreResponse(200, expectedResponse, CONTENT_TYPE));
         MockMvc mvc = mvcAt(DAYTIME, 1, core);
 
@@ -85,7 +85,7 @@ class CoreConnectorIT {
     @Test
     void bloqueaPorVentanaSinEnviarAlCoreIT() throws Exception {
         // Arrange
-        byte[] request = example("transferencia-request.xml");
+        byte[] request = example("WS_Transferencia/transferencia_req.xml");
         byte[] expectedFault = connectorFault("CORE_NIGHT_WINDOW.soap.xml");
         RecordingCore core = new RecordingCore(call -> new CoreResponse(200, new byte[0], CONTENT_TYPE));
         Clock clock = clockAt(NIGHTTIME);
@@ -105,9 +105,9 @@ class CoreConnectorIT {
     @Test
     void comparteElCupoYRechazaSinUnSegundoEnvioIT() throws Exception {
         // Arrange
-        byte[] query = example("consulta-request.xml");
-        byte[] transfer = example("transferencia-request.xml");
-        byte[] emptyResponse = example("consulta-vacia-response.xml");
+        byte[] query = example("WS_ConsultaTransferencia/consulta_req.xml");
+        byte[] transfer = example("WS_Transferencia/transferencia_req.xml");
+        byte[] emptyResponse = example("WS_ConsultaTransferencia/consulta_vacia_res.xml");
         byte[] expectedFault = connectorFault("CORE_TPS_QUOTA_EXCEEDED.soap.xml");
         RecordingCore core = new RecordingCore(call -> new CoreResponse(200, emptyResponse, CONTENT_TYPE));
         MockMvc mvc = mvcAt(DAYTIME, 1, core);
@@ -127,11 +127,11 @@ class CoreConnectorIT {
     @Test
     void devuelveUnknownTrasTimeoutSinReenvioIT() throws Exception {
         // Arrange
-        byte[] transfer = example("transferencia-request.xml");
-        byte[] query = example("consulta-request.xml");
-        byte[] expectedFault = example("timeout-response.xml");
-        byte[] recordedTransfer = example("consulta-con-registro-response.xml");
-        byte[] emptyQuery = example("consulta-vacia-response.xml");
+        byte[] transfer = example("WS_Transferencia/transferencia_req.xml");
+        byte[] query = example("WS_ConsultaTransferencia/consulta_req.xml");
+        byte[] expectedFault = example("WS_Transferencia/timeout_del_core_res.xml");
+        byte[] recordedTransfer = example("WS_ConsultaTransferencia/consulta_con_registro_res.xml");
+        byte[] emptyQuery = example("WS_ConsultaTransferencia/consulta_vacia_res.xml");
         AtomicBoolean debitRecorded = new AtomicBoolean();
         RecordingCore core = new RecordingCore(request -> {
             if (request.operation() == TRANSFER) {
@@ -157,8 +157,8 @@ class CoreConnectorIT {
     @Test
     void permiteConsultaNocturnaYConservaFaultDelCoreIT() throws Exception {
         // Arrange
-        byte[] request = example("consulta-request.xml");
-        byte[] originalFault = example("consulta-core-fault.xml");
+        byte[] request = example("WS_ConsultaTransferencia/consulta_req.xml");
+        byte[] originalFault = example("WS_ConsultaTransferencia/fault_del_core_res.xml");
         String coreContentType = "text/xml";
         RecordingCore core = new RecordingCore(call -> new CoreResponse(500, originalFault, coreContentType));
         MockMvc mvc = mvcAt(NIGHTTIME, 1, core);

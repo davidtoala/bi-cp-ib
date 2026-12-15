@@ -1,8 +1,0 @@
-{
-  "type": "urn:bancointernacional:arquetipo:transfer-executor:problem:invalid-request",
-  "title": "Solicitud inválida",
-  "status": 400,
-  "detail": "Usa un paymentId con formato UUID y envía la solicitud sin cuerpo.",
-  "reasonCode": "INVALID_REQUEST",
-  "correlationId": "demo-entrada-001"
-}

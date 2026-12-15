@@ -57,8 +57,8 @@
                 <directory>src/test/resources</directory>
             </testResource>
             <testResource>
-                <directory>examples/json</directory>
-                <targetPath>examples/json</targetPath>
+                <directory>examples</directory>
+                <targetPath>examples</targetPath>
             </testResource>
         </testResources>
         <plugins>

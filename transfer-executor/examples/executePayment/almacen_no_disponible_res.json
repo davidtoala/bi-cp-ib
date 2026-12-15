@@ -1,0 +1,10 @@
+{
+  "type": "urn:bancointernacional:arquetipo:transfer-executor:problem:payment-store-unavailable",
+  "title": "Persistencia de pagos no disponible",
+  "status": 503,
+  "detail": "No se confirmó la reserva o la marca. La ejecución terminó antes de invocar al adaptador.",
+  "instance": "/internal/v1/payments/9a682c35-52df-4ad5-93c8-54ce39230ec4/executions",
+  "reasonCode": "PAYMENT_STORE_UNAVAILABLE",
+  "correlationId": "demo-reserva-002",
+  "paymentId": "9a682c35-52df-4ad5-93c8-54ce39230ec4"
+}
